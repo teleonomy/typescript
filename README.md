@@ -28,7 +28,7 @@ Use Node.js 22.18 or newer. The exported source includes the public OpenAPI snap
 
 ## Contract updates
 
-The public contract comes from [teleonomy/openapi](https://github.com/teleonomy/openapi). Verify the pinned copy with `shasum -a 256 -c openapi.yaml.sha256`. The sync workflow checks for changes daily and on demand. For automated PRs, configure `SDK_PR_TOKEN` with contents and pull request write access for this repository. A maintainer can also copy both contract files from the same reviewed revision, run `npm ci && npm test` and submit the updated contract, checksum, reference and operation index together.
+The public contract comes from [teleonomy/openapi](https://github.com/teleonomy/openapi). Verify the pinned copy with `shasum -a 256 -c openapi.yaml.sha256`. The sync workflow checks for changes daily and on demand. Set the repository variable `SDK_APP_CLIENT_ID` to the private GitHub App client ID. Configure workload federation for `teleonomy/typescript`, workflow `sync.yml`, branch `main`. The App needs Contents and Pull requests write access. Manual dispatch checks token scope even when the contract is unchanged. The generation job has no write credentials. A maintainer can also copy both contract files from the same reviewed revision, run `npm ci && npm test` and submit the updated contract, checksum, reference and operation index together.
 
 ## Read large collections
 
@@ -47,3 +47,7 @@ function testClient(trustedOrigin: string) {
   return { tel: createTeleonomy({ baseUrl, token }), project }
 }
 ```
+
+## Publishing
+
+Configure the npm trusted publisher for `@teleonomy/sdk` with GitHub owner `teleonomy`, repository `typescript`, workflow `publish.yml` and environment `npm`. Restrict that environment to the main branch. Run Publish SDK on main with the exact version from package.json. The default run verifies the tested archive and performs an npm dry run. Enable Publish only for a reviewed, unreleased stable version. The publishing job uses OIDC and runs no package scripts.

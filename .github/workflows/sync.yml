@@ -1,0 +1,48 @@
+name: Check for public API changes
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 4 * * *'
+permissions:
+  contents: read
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Download one immutable revision
+        id: api
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api repos/teleonomy/openapi/commits/main --jq .sha)
+          for file in openapi.yaml openapi.yaml.sha256; do
+            curl -fsSL "https://raw.githubusercontent.com/teleonomy/openapi/$sha/$file" -o "$file"
+          done
+          sha256sum openapi.yaml | diff - openapi.yaml.sha256
+          if ! git diff --quiet -- openapi.yaml; then echo "revision=$sha" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.api.outputs.revision
+        run: npm ci --ignore-scripts && npm test
+      - name: Propose the new snapshot and generated reference
+        if: steps.api.outputs.revision
+        env:
+          GH_TOKEN: ${{ secrets.SDK_PR_TOKEN }}
+          SHA: ${{ steps.api.outputs.revision }}
+        run: |
+          set -euo pipefail
+          : "${GH_TOKEN:?Configure SDK_PR_TOKEN for pull requests}"
+          branch="api/$SHA"
+          gh auth setup-git
+          if [[ -n "$(gh pr list -H "$branch" --state all --json number --jq '.[].number')" ]]; then exit 0; fi
+          git add openapi.yaml openapi.yaml.sha256 REFERENCE.md operations.json
+          git -c user.name=teleonomy-bot -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' commit -m "Generate SDK from teleonomy/openapi@$SHA"
+          if ! git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          gh pr create -H "$branch" -B main --title "Update public contract to ${SHA:0:12}" --body "Source https://github.com/teleonomy/openapi/commit/$SHA"

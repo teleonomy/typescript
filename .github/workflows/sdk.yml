@@ -1,0 +1,40 @@
+name: SDK
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: sha256sum openapi.yaml | diff - openapi.yaml.sha256
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Verify generation and install the archive
+        run: |
+          set -euo pipefail
+          sha256sum src/schema.ts src/resources.ts > "$RUNNER_TEMP/generated"
+          npm pack
+          sha256sum -c "$RUNNER_TEMP/generated"
+          git diff --exit-code -- operations.json REFERENCE.md
+          mkdir "$RUNNER_TEMP/consumer"
+          cp test/consumer.ts "$RUNNER_TEMP/consumer/"
+          cd "$RUNNER_TEMP/consumer"
+          npm init --yes
+          npm pkg set type=module
+          npm install --ignore-scripts "$GITHUB_WORKSPACE"/teleonomy-sdk-*.tgz
+          "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --strict --module nodenext --target es2022 consumer.ts
+          node consumer.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teleonomy-sdk
+          path: teleonomy-sdk-*.tgz
+          if-no-files-found: error

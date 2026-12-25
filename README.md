@@ -1,6 +1,16 @@
 # Teleonomy JavaScript and TypeScript SDK
 
-An ESM client for the public Teleonomy REST API. One npm package contains JavaScript, TypeScript declarations, the [method reference](REFERENCE.md) and a machine-readable operation index. The package is a release candidate. Install the local archive in your application with `npm install /path/to/teleonomy-sdk-0.1.0.tgz`.
+An ESM client for the public Teleonomy REST API. One npm package contains JavaScript, TypeScript declarations, the [method reference](REFERENCE.md) and a machine-readable operation index.
+
+## Install
+
+Use the [public npm package](https://www.npmjs.com/package/@teleonomy/sdk) in a JavaScript or TypeScript project.
+
+```sh
+npm install @teleonomy/sdk
+```
+
+For complete applications, see [machine provisioning](https://github.com/teleonomy/teleonomy-examples/tree/main/machine-per-user) and [agent prompts](https://github.com/teleonomy/teleonomy-examples/tree/main/agent-prompts).
 
 ## List your machines
 

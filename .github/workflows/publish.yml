@@ -1,0 +1,52 @@
+name: Publish SDK
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact package version to verify
+        required: true
+        type: string
+      publish:
+        description: Publish this version to the public npm registry
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: npm-publish
+jobs:
+  build:
+    if: github.repository == 'teleonomy/typescript' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/sdk.yml
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: teleonomy-sdk
+      - name: Verify the tested archive and publish only on explicit request
+        env:
+          VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="teleonomy-sdk-$VERSION.tgz"
+          tar xOf "$file" package/package.json | jq -e '
+            .name == "@teleonomy/sdk" and .version == env.VERSION and
+            .repository.url == "git+https://github.com/teleonomy/typescript.git"'
+          [[ "$(gh api repos/teleonomy/typescript/commits/main --jq .sha)" == "$GITHUB_SHA" ]]
+          args=(--ignore-scripts --access public --registry=https://registry.npmjs.org)
+          if [[ "$PUBLISH" == true ]]; then
+            npm publish "$file" "${args[@]}" --provenance
+          else
+            npm publish "$file" "${args[@]}" --dry-run
+          fi

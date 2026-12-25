@@ -6,7 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
-  propose:
+  generate:
+    if: github.repository == 'teleonomy/typescript' && github.ref == 'refs/heads/main'
+    outputs:
+      revision: ${{ steps.api.outputs.revision }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -29,19 +32,59 @@ jobs:
           if ! git diff --quiet -- openapi.yaml; then echo "revision=$sha" >> "$GITHUB_OUTPUT"; fi
       - if: steps.api.outputs.revision
         run: npm ci --ignore-scripts && npm test
-      - name: Propose the new snapshot and generated reference
+      - uses: actions/upload-artifact@v4
         if: steps.api.outputs.revision
+        with:
+          name: api-update
+          path: |
+            openapi.yaml
+            openapi.yaml.sha256
+            REFERENCE.md
+            operations.json
+          if-no-files-found: error
+  propose:
+    needs: generate
+    if: needs.generate.outputs.revision || (github.event_name == 'workflow_dispatch' && vars.SDK_APP_CLIENT_ID != '')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: needs.generate.outputs.revision
+        with:
+          name: api-update
+      - name: Authenticate as the SDK App via workload federation
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: bot
+        with:
+          client-id: ${{ vars.SDK_APP_CLIENT_ID }}
+          owner: teleonomy
+          repositories: typescript
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Confirm the installation token is scoped to this SDK
         env:
-          GH_TOKEN: ${{ secrets.SDK_PR_TOKEN }}
-          SHA: ${{ steps.api.outputs.revision }}
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+        run: gh api installation/repositories --jq '[.repositories[].full_name] == ["teleonomy/typescript"]' | grep -qx true
+      - name: Propose the new snapshot and generated reference
+        if: needs.generate.outputs.revision
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          SHA: ${{ needs.generate.outputs.revision }}
         run: |
           set -euo pipefail
-          : "${GH_TOKEN:?Configure SDK_PR_TOKEN for pull requests}"
+          : "${GH_TOKEN:?Expected an installation token}"
+          [[ "$(gh api repos/teleonomy/typescript/commits/main --jq .sha)" == "$GITHUB_SHA" ]] || exit 0
+          sha256sum openapi.yaml | diff - openapi.yaml.sha256
           branch="api/$SHA"
           gh auth setup-git
           if [[ -n "$(gh pr list -H "$branch" --state all --json number --jq '.[].number')" ]]; then exit 0; fi
           git add openapi.yaml openapi.yaml.sha256 REFERENCE.md operations.json
-          git -c user.name=teleonomy-bot -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' commit -m "Generate SDK from teleonomy/openapi@$SHA"
+          git -c 'user.name=teleonomy-sdk-bot[bot]' -c 'user.email=teleonomy-sdk-bot[bot]@users.noreply.github.com' commit -m "Generate SDK from teleonomy/openapi@$SHA"
           if ! git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
             git push origin "HEAD:refs/heads/$branch"
           fi

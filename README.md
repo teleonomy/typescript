@@ -1,2 +1,49 @@
-# typescript
-Teleonomy SDK for TypeScript and JavaScript
+# Teleonomy JavaScript and TypeScript SDK
+
+An ESM client for the public Teleonomy REST API. One npm package contains JavaScript, TypeScript declarations, the [method reference](REFERENCE.md) and a machine-readable operation index. The package is a release candidate. Install the local archive in your application with `npm install /path/to/teleonomy-sdk-0.1.0.tgz`.
+
+## List your machines
+
+In Node.js, set `TELEONOMY_TOKEN` to a project-scoped service token and `TELEONOMY_PROJECT` to the project's ID. Keep tokens out of source files and browser bundles.
+
+```js
+import { createTeleonomy } from '@teleonomy/sdk'
+
+const tel = createTeleonomy({ token: process.env.TELEONOMY_TOKEN })
+const machines = await tel.machines.listAll(process.env.TELEONOMY_PROJECT, {
+  signal: AbortSignal.timeout(15000)
+})
+for (const machine of machines) console.log(machine.name, machine.state)
+```
+
+The default API origin is `https://api.teleonomy.com`. Set `baseUrl` only to an origin you trust with your token. Use `fetch` to supply a transport that accepts a Request. Redirects are disabled by default.
+
+Pass path IDs in order, then a JSON body where required, then options. Use `machines.list(project, { pageSize: 10 })` for one page and pass `nextPageToken` back as `pageToken`. Methods ending in `All` collect the entire result in memory. They reject repeated page tokens.
+
+Resource methods throw `TeleonomyError`. Inspect `status` and `code`. A network error has status zero. Requests are never automatically retried. Check the resource after a write timeout. Cancellation propagates to the caller. The low-level `tel.http` interface uses openapi-fetch and returns its raw result.
+
+## Build and test
+
+Use Node.js 22.18 or newer. The exported source includes the public OpenAPI snapshot. Run `npm ci`, `npm test`, then `npm pack`. The generator writes the schema, resource methods, reference and operation index from the same document. The reference records the SHA-256 digest. To update the client, replace the snapshot with a reviewed public contract and rerun the tests. Review exported method names and schema changes before publishing.
+
+## Contract updates
+
+The public contract comes from [teleonomy/openapi](https://github.com/teleonomy/openapi). Verify the pinned copy with `shasum -a 256 -c openapi.yaml.sha256`. The sync workflow checks for changes daily and on demand. For automated PRs, configure `SDK_PR_TOKEN` with contents and pull request write access for this repository. A maintainer can also copy both contract files from the same reviewed revision, run `npm ci && npm test` and submit the updated contract, checksum, reference and operation index together.
+
+## Read large collections
+
+Use `for await (const machine of tel.machines.listItems(project))` to iterate over machines one page at a time. Breaking out of the loop avoids fetching further pages. Methods ending in `Items` accept the same filters and abort signal as the corresponding `All` helper.
+
+## Choose an environment
+
+The API origin selects the environment. A token authenticates requests to that origin. The SDK never infers the environment from a token. When `baseUrl` is omitted or undefined the client connects to production. For tests against another deployment, require its URL, project and token together. Compare the URL with an independently configured trusted origin before constructing the client.
+
+```ts
+function testClient(trustedOrigin: string) {
+  const { TELEONOMY_API_URL: baseUrl, TELEONOMY_PROJECT: project, TELEONOMY_TOKEN: token } = process.env
+  if (!baseUrl || baseUrl !== trustedOrigin || new URL(baseUrl).origin === 'https://api.teleonomy.com' || !project || !token) {
+    throw new Error('Expected a configured test environment')
+  }
+  return { tel: createTeleonomy({ baseUrl, token }), project }
+}
+```

@@ -35,7 +35,7 @@ for (const c of cases) {
     else if (c.expect.error) {
       await assert.rejects(call, error => {
         assert.ok(error instanceof TeleonomyError)
-        for (const [key, value] of Object.entries(c.expect.error)) assert.equal(error[key], value, key)
+        for (const [key, value] of Object.entries(c.expect.error)) assert.deepEqual(error[key], value, key)
         return true
       })
     } else assert.deepEqual(await call(), c.expect.items ?? c.expect.result)

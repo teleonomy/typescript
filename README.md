@@ -34,7 +34,7 @@ The default API origin is `https://api.teleonomy.com`. Set `baseUrl` only to an 
 
 Pass path IDs in order, then a JSON body where required, then options. Use `machines.list(project, { pageSize: 10 })` for one page and pass `nextPageToken` back as `pageToken`. Methods ending in `All` collect the entire result in memory. They reject repeated page tokens.
 
-Resource methods throw `TeleonomyError`. Inspect `status` and `code`. A network error has status zero. Requests are never automatically retried. Check the resource after a write timeout. Cancellation propagates to the caller. The low-level `tel.http` interface uses openapi-fetch and returns its raw result.
+Resource methods throw `TeleonomyError`. Inspect `status` and `code`. `metadata` has what some codes need: when `functions.call` ends with `RUN_NOT_FINISHED`, `metadata.run` names the run to wait for. A network error has status zero. Requests are never automatically retried. Check the resource after a write timeout. Cancellation propagates to the caller. The low-level `tel.http` interface uses openapi-fetch and returns its raw result.
 
 ## Build and test
 

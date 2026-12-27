@@ -17,13 +17,17 @@ const reference = [
   '| Method | HTTP | Result | Operation ID |', '|---|---|---|---|',
 ]
 const services = {
+  Functions: 'functions', Skill: 'skills', AgentConfig: 'agentConfig',
   Auth: 'auth', Billing: 'billing', Credential: 'credentials', EnvironmentVariable: 'environmentVariables',
   Identity: 'identities', ManagedIdentity: 'identities', Machine: 'machines', NetworkPolicy: 'networkPolicy',
   Organization: 'organizations', Project: 'projects', Provider: 'providers', Session: 'sessions',
   SshKey: 'sshKeys', Token: 'tokens', Usage: 'usage', Volume: 'volumes',
 }
 const lower = value => value[0].toLowerCase() + value.slice(1)
-const names = { GetIdentity: 'get', CreateManagedIdentity: 'createManaged', DeleteManagedIdentity: 'deleteManaged' }
+const names = {
+  CreateFunction: 'create', GetFunction: 'get', UpdateFunction: 'update', DeleteFunction: 'delete',
+  CallFunction: 'call', InvokeFunction: 'invoke',
+  GetIdentity: 'get', CreateManagedIdentity: 'createManaged', DeleteManagedIdentity: 'deleteManaged' }
 const index = {}
 const groups = new Map()
 const ids = new Set()
@@ -48,13 +52,14 @@ for (const [path, item] of Object.entries(spec.paths)) {
     const methods = groups.get(group)
     const parameters = op.parameters ?? []
     const keys = [...path.matchAll(/\{(\w+)\}/g)].map(match => match[1])
+    const variable = key => key === 'function' ? 'functionId' : key
     const query = parameters.filter(p => p.in === 'query')
     const hasQuery = query.length > 0
     const input = op.requestBody?.content['application/json'].schema
     const body = input && (input.title ?? model(input))
     const result = model(op.responses['200'].content['application/json'].schema)
     const resultType = 'Schema[' + quote(result) + ']'
-    const args = keys.map(key => key + ': string')
+    const args = keys.map(key => variable(key) + ': string')
     const members = []
     if (body) {
       args.push('body: NonNullable<operations[' + quote(id) + ']["requestBody"]>["content"]["application/json"]')
@@ -63,38 +68,40 @@ for (const [path, item] of Object.entries(spec.paths)) {
     const parameterType = 'operations[' + quote(id) + ']["parameters"]["query"]'
     const options = hasQuery ? ('NonNullable<' + parameterType + '> & Options') : 'Options'
     const init = query.some(p => p.required) ? '' : ' = {}'
-    const params = keys.length ? ['path: { ' + keys.map(k => k + ': segment(' + k + ')').join(', ') + ' }'] : []
+    const params = keys.length ? ['path: { ' + keys.map(k => k + ': segment(' + variable(k) + ')').join(', ') + ' }'] : []
     if (hasQuery) params.push('query')
     if (params.length) members.push('params: { ' + params.join(', ') + ' }')
     members.push('signal')
     const request = 'http.' + verb.toUpperCase() + '(' + quote(path) + ', { ' + members.join(', ') + ' })'
     const empty = Object.keys(schemas[result].properties ?? {}).length === 0 ? ', {}' : ''
     index[id] = { method: verb.toUpperCase(), path, symbol: group + '.' + method }
+    const alpha = op['x-teleonomy-stage'] === 'alpha'
+    if (alpha) index[id].stage = 'alpha'
     const signature = [...args, 'options: ' + options + init].join(', ')
-    const signatureDoc = [...keys, ...(body ? ['body: ' + body.split('.').pop()] : []), init ? 'options?' : 'options'].join(', ')
+    const signatureDoc = [...keys.map(variable), ...(body ? ['body: ' + body.split('.').pop()] : []), init ? 'options?' : 'options'].join(', ')
     const add = (symbol, code) => {
       if (methods.has(symbol)) throw new Error('Duplicate SDK method ' + group + '.' + symbol)
       methods.set(symbol, code)
     }
-    add(method, `    /** ${op.summary.replaceAll('*/', '* /')} */
+    add(method, `    /** ${alpha ? 'Alpha. Requires an enabled deployment. ' : ''}${op.summary.replaceAll('*/', '* /')} */
     ${method}: async (${signature}): Promise<${resultType}> => {
       const { signal${hasQuery ? ', ...query' : ''} } = options
       return unwrap(${request}${empty})
     },`)
-    reference.push('| `' + group + '.' + method + '(' + signatureDoc + ')` | `' + verb.toUpperCase() + ' ' + path + '` | `' + result + '` | `' + id + '` |')
+    reference.push('| `' + group + '.' + method + '(' + signatureDoc + ')` | `' + verb.toUpperCase() + ' ' + path + '` | `' + result + '` | `' + id + '`' + (alpha ? ' (alpha)' : '') + ' |')
     const props = schemas[result].properties
     if (props?.nextPageToken && query.some(p => p.name === 'pageToken')) {
       const lists = Object.keys(props).filter(key => props[key].type === 'array')
       if (lists.length !== 1) throw new Error('Choose a page collection for ' + id)
       const field = lists[0]
       const allArgs = [...args, 'options: Omit<' + options + ', "pageToken">' + init].join(', ')
-      const call = [...keys, '{ ...options, ...page }'].join(', ')
+      const call = [...keys.map(variable), '{ ...options, ...page }'].join(', ')
       const iterator = method + 'Items'
       add(iterator, `    ${iterator}: (${allArgs}) => iterateItems(async page => {
       const result = await ${group}.${method}(${call})
       return { items: result.${field}, nextPageToken: result.nextPageToken }
     }, options),`)
-      add(method + 'All', `    ${method}All: (${allArgs}) => collectPages(${group}.${iterator}(${[...keys, 'options'].join(', ')})),`)
+      add(method + 'All', `    ${method}All: (${allArgs}) => collectPages(${group}.${iterator}(${[...keys.map(variable), 'options'].join(', ')})),`)
       reference.push('| `' + group + '.' + iterator + '(' + signatureDoc + ')` | Paginated helper | Async iterable of ' + field + ' | |')
       reference.push('| `' + group + '.' + method + 'All(' + signatureDoc + ')` | Paginated helper | Array of all ' + field + ' | |')
     }

@@ -204,6 +204,66 @@
     "path": "/v1/projects/{project}/environmentVariables/{environmentVariable}",
     "symbol": "environmentVariables.update"
   },
+  "teleonomy.functions.v1.FunctionsService.ListFunctions": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/functions",
+    "symbol": "functions.list",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.CreateFunction": {
+    "method": "POST",
+    "path": "/v1/projects/{project}/functions",
+    "symbol": "functions.create",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.GetFunction": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/functions/{function}",
+    "symbol": "functions.get",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.DeleteFunction": {
+    "method": "DELETE",
+    "path": "/v1/projects/{project}/functions/{function}",
+    "symbol": "functions.delete",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.UpdateFunction": {
+    "method": "PATCH",
+    "path": "/v1/projects/{project}/functions/{function}",
+    "symbol": "functions.update",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.ListRuns": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/functions/{function}/runs",
+    "symbol": "functions.listRuns",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.GetRun": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/functions/{function}/runs/{run}",
+    "symbol": "functions.getRun",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.WaitRun": {
+    "method": "POST",
+    "path": "/v1/projects/{project}/functions/{function}/runs/{run}:wait",
+    "symbol": "functions.waitRun",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.CallFunction": {
+    "method": "POST",
+    "path": "/v1/projects/{project}/functions/{function}:call",
+    "symbol": "functions.call",
+    "stage": "alpha"
+  },
+  "teleonomy.functions.v1.FunctionsService.InvokeFunction": {
+    "method": "POST",
+    "path": "/v1/projects/{project}/functions/{function}:invoke",
+    "symbol": "functions.invoke",
+    "stage": "alpha"
+  },
   "teleonomy.directory.v1.ManagedIdentityService.ListIdentities": {
     "method": "GET",
     "path": "/v1/projects/{project}/identities",
@@ -233,6 +293,18 @@
     "method": "PATCH",
     "path": "/v1/projects/{project}/identities/{identity}/access",
     "symbol": "identities.updateAccess"
+  },
+  "teleonomy.agents.v1.AgentConfigService.GetAgentConfig": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/identities/{identity}/agentConfig",
+    "symbol": "agentConfig.get",
+    "stage": "alpha"
+  },
+  "teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig": {
+    "method": "PATCH",
+    "path": "/v1/projects/{project}/identities/{identity}/agentConfig",
+    "symbol": "agentConfig.update",
+    "stage": "alpha"
   },
   "teleonomy.sessions.v1.SessionService.ListSessions": {
     "method": "GET",
@@ -418,6 +490,48 @@
     "method": "POST",
     "path": "/v1/projects/{project}/networkPolicy:validate",
     "symbol": "networkPolicy.validateNetworkPolicy"
+  },
+  "teleonomy.agents.v1.SkillService.ListSkills": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/skills",
+    "symbol": "skills.list",
+    "stage": "alpha"
+  },
+  "teleonomy.agents.v1.SkillService.CreateSkill": {
+    "method": "POST",
+    "path": "/v1/projects/{project}/skills",
+    "symbol": "skills.create",
+    "stage": "alpha"
+  },
+  "teleonomy.agents.v1.SkillService.GetSkill": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/skills/{skill}",
+    "symbol": "skills.get",
+    "stage": "alpha"
+  },
+  "teleonomy.agents.v1.SkillService.DeleteSkill": {
+    "method": "DELETE",
+    "path": "/v1/projects/{project}/skills/{skill}",
+    "symbol": "skills.delete",
+    "stage": "alpha"
+  },
+  "teleonomy.agents.v1.SkillService.UpdateSkill": {
+    "method": "PATCH",
+    "path": "/v1/projects/{project}/skills/{skill}",
+    "symbol": "skills.update",
+    "stage": "alpha"
+  },
+  "teleonomy.agents.v1.SkillService.ListSkillRevisions": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/skills/{skill}/revisions",
+    "symbol": "skills.listSkillRevisions",
+    "stage": "alpha"
+  },
+  "teleonomy.agents.v1.SkillService.GetSkillRevision": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/skills/{skill}/revisions/{revision}",
+    "symbol": "skills.getSkillRevision",
+    "stage": "alpha"
   },
   "teleonomy.compute.v1.SshKeyService.ListSshKeys": {
     "method": "GET",

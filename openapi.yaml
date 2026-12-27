@@ -97,6 +97,16 @@ components:
         - "2024-12-25T12:00:00Z"
       format: date-time
       description: A point in time in RFC 3339 format, with up to nanosecond precision. Output uses UTC (`Z`); input may use an offset from UTC.
+    google.protobuf.Value:
+      oneOf:
+        - type: "null"
+        - type: number
+        - type: string
+        - type: boolean
+        - type: array
+        - type: object
+          additionalProperties: true
+      description: 'Any JSON value: `null`, number, string, boolean, array, or object.'
     google.rpc.Status:
       title: Error
       type: object
@@ -147,6 +157,223 @@ components:
       title: Money
       additionalProperties: false
       description: Represents an amount of money with its currency type.
+    teleonomy.agents.v1.AgentConfig:
+      type: object
+      properties:
+        name:
+          type: string
+          title: name
+          description: '(IDENTIFIER) '
+        instructions:
+          type: string
+          title: instructions
+          description: |-
+            (OPTIONAL) Given to Claude Code as an appended system prompt and to Codex as its
+             instructions. At most 64 KiB.
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig.SkillUse'
+          title: skills
+          description: (OPTIONAL) At most 50, each skill once.
+        mcpServers:
+          type: array
+          items:
+            $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig.McpServer'
+          title: mcp_servers
+          description: (OPTIONAL) At most 20.
+        claudeSettings:
+          type: string
+          title: claude_settings
+          description: (OPTIONAL) A JSON object, passed to Claude Code as `--settings`. At most 64 KiB.
+        codexConfig:
+          type: string
+          title: codex_config
+          description: (OPTIONAL) TOML, passed to Codex as its configuration. At most 64 KiB.
+        updateTime:
+          title: update_time
+          description: When it last changed; none for a config that was never set.
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: AgentConfig
+      additionalProperties: false
+      description: |-
+        AgentConfig is what a managed identity's coding agents run with. Each
+         identity has its own. It holds no secret: an MCP server's secret is in
+         a credential of the project, which Broker adds to the requests.
+    teleonomy.agents.v1.AgentConfig.McpServer:
+      type: object
+      properties:
+        name:
+          type: string
+          title: name
+          description: |-
+            How the harnesses name it: 1 to 64 letters, digits, `_` and `-`,
+             different from the config's other servers.
+        uri:
+          type: string
+          title: uri
+          description: (OPTIONAL) The HTTP or SSE endpoint, `https://…` or `http://…`. Omitted for stdio.
+        credential:
+          type: string
+          title: credential
+          description: |-
+            (OPTIONAL) A credential of the project, `projects/…/credentials/…`, whose
+             secret Broker adds to the requests to the server.
+        transport:
+          type: string
+          title: transport
+          description: (OPTIONAL) http (default), legacy sse, or stdio.
+        command:
+          type: string
+          title: command
+          description: (OPTIONAL) Executable and arguments on the VM, for stdio only.
+        args:
+          type: array
+          items:
+            type: string
+            description: '(OPTIONAL) '
+          title: args
+          description: '(OPTIONAL) '
+      title: McpServer
+      required:
+        - name
+      additionalProperties: false
+      description: McpServer is one remote MCP server the agents may call.
+    teleonomy.agents.v1.AgentConfig.SkillUse:
+      type: object
+      properties:
+        skill:
+          type: string
+          title: skill
+          description: A skill of the identity's project, `projects/…/skills/…`.
+        revision:
+          type: string
+          title: revision
+          description: |-
+            (OPTIONAL) A revision of that skill; without one, each turn uses the skill's
+             latest revision at the time the turn starts.
+      title: SkillUse
+      required:
+        - skill
+      additionalProperties: false
+      description: SkillUse is one skill the agents get.
+    teleonomy.agents.v1.ListSkillRevisionsResponse:
+      type: object
+      properties:
+        skillRevisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/teleonomy.agents.v1.SkillRevision'
+          title: skill_revisions
+        nextPageToken:
+          type: string
+          title: next_page_token
+      title: ListSkillRevisionsResponse
+      additionalProperties: false
+    teleonomy.agents.v1.ListSkillsResponse:
+      type: object
+      properties:
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/teleonomy.agents.v1.Skill'
+          title: skills
+        nextPageToken:
+          type: string
+          title: next_page_token
+      title: ListSkillsResponse
+      additionalProperties: false
+    teleonomy.agents.v1.Skill:
+      type: object
+      properties:
+        name:
+          type: string
+          title: name
+          description: |-
+            (IDENTIFIER) The id is the skill's `name` in its `SKILL.md`: 1 to 64 lowercase
+             letters, digits and hyphens, the name of the folder the guest puts it
+             in.
+        description:
+          type: string
+          title: description
+          description: The `description` in the latest revision's `SKILL.md`.
+          readOnly: true
+        revision:
+          type: string
+          title: revision
+          description: The latest revision, which a config without a pinned revision uses.
+          readOnly: true
+        createTime:
+          title: create_time
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        updateTime:
+          title: update_time
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        archive:
+          type: string
+          title: archive
+          format: byte
+          description: |-
+            (OPTIONAL) The skill's folder as a zip, at most 20 MiB: `SKILL.md` at its root,
+             with `name` and `description` in its front matter, and any other files.
+             No symbolic links, no path out of the folder, at most 1,000 files and
+             20 MiB unpacked. Required to create and to update; never answered.
+          writeOnly: true
+      title: Skill
+      additionalProperties: false
+    teleonomy.agents.v1.SkillRevision:
+      type: object
+      properties:
+        name:
+          type: string
+          title: name
+          description: (IDENTIFIER) The id is `rev_` and 26 random characters.
+        description:
+          type: string
+          title: description
+          readOnly: true
+        sha256:
+          type: string
+          title: sha256
+          description: The SHA-256 of `archive`, in lowercase hex.
+          readOnly: true
+        sizeBytes:
+          type: string
+          title: size_bytes
+          format: int64
+          readOnly: true
+        creator:
+          type: string
+          title: creator
+          description: |-
+            Who made it: a person's id (`usr_…`), a service token
+             (`organizations/…/tokens/…`) or an agent's identity
+             (`projects/…/identities/…`).
+          readOnly: true
+        createTime:
+          title: create_time
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        archive:
+          type: string
+          title: archive
+          format: byte
+          description: The zip, only with `view` FULL.
+          readOnly: true
+      title: SkillRevision
+      additionalProperties: false
+      description: SkillRevision is one version of a skill's folder. It never changes.
+    teleonomy.agents.v1.SkillRevisionView:
+      type: string
+      title: SkillRevisionView
+      enum:
+        - SKILL_REVISION_VIEW_UNSPECIFIED
+        - SKILL_REVISION_VIEW_BASIC
+        - SKILL_REVISION_VIEW_FULL
+      description: SkillRevisionView is how much of a revision GetSkillRevision answers.
     teleonomy.billing.v1.Billing:
       type: object
       properties:
@@ -2040,6 +2267,492 @@ components:
         - displayName
       additionalProperties: false
       description: Token is a service token.
+    teleonomy.functions.v1.CronTrigger:
+      type: object
+      properties:
+        schedule:
+          type: string
+          title: schedule
+          description: 'Five fields: minute, hour, day of month, month, day of week.'
+        timeZone:
+          type: string
+          title: time_zone
+          description: The IANA time zone the expression is read in, such as `Asia/Tokyo`.
+      title: CronTrigger
+      required:
+        - schedule
+        - timeZone
+      additionalProperties: false
+      description: CronTrigger runs the function at each time of a cron expression.
+    teleonomy.functions.v1.DiscordGateway:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            type: string
+          title: events
+          description: |-
+            The events, by Discord's names: MESSAGE_CREATE, MESSAGE_UPDATE,
+             MESSAGE_DELETE, MESSAGE_REACTION_ADD and MESSAGE_REACTION_REMOVE.
+        messageContent:
+          type: boolean
+          title: message_content
+          description: |-
+            (OPTIONAL) Whether to ask for the privileged Message Content intent, which must be
+             enabled for the application in Discord's developer portal. Without it
+             Discord leaves `content` empty, except in direct messages and messages
+             that mention the bot.
+      title: DiscordGateway
+      required:
+        - events
+      additionalProperties: false
+      description: |-
+        DiscordGateway receives the events of a Discord bot from Discord's
+         Gateway. The credential holds the bot token and is for the provider
+         `discord`. What the bot itself writes or reacts is left out.
+    teleonomy.functions.v1.Function:
+      type: object
+      not:
+        allOf:
+          - anyOf:
+              - required:
+                  - cron
+              - required:
+                  - once
+              - required:
+                  - poll
+              - required:
+                  - webhook
+              - required:
+                  - websocket
+          - not:
+              oneOf:
+                - required:
+                    - cron
+                - required:
+                    - once
+                - required:
+                    - poll
+                - required:
+                    - webhook
+                - required:
+                    - websocket
+      properties:
+        name:
+          type: string
+          title: name
+          description: (IDENTIFIER) The id is `fn_` and 26 random characters.
+        identity:
+          type: string
+          title: identity
+          description: |-
+            (IMMUTABLE) The identity the function runs as, `projects/…/identities/…`, of the
+             function's project. Required at creation.
+        cron:
+          title: cron
+          $ref: '#/components/schemas/teleonomy.functions.v1.CronTrigger'
+        once:
+          title: once
+          $ref: '#/components/schemas/teleonomy.functions.v1.OnceTrigger'
+        poll:
+          title: poll
+          $ref: '#/components/schemas/teleonomy.functions.v1.PollTrigger'
+        webhook:
+          title: webhook
+          $ref: '#/components/schemas/teleonomy.functions.v1.WebhookTrigger'
+        websocket:
+          title: websocket
+          $ref: '#/components/schemas/teleonomy.functions.v1.WebsocketTrigger'
+        ephemeral:
+          type: boolean
+          title: ephemeral
+          description: (IMMUTABLE) (OPTIONAL) An ephemeral function is deleted when it is finished or failed.
+        state:
+          title: state
+          readOnly: true
+          $ref: '#/components/schemas/teleonomy.functions.v1.Function.State'
+        version:
+          type: string
+          title: version
+          format: int64
+          description: The number of the newest version, from 1.
+          readOnly: true
+        creator:
+          type: string
+          title: creator
+          description: |-
+            Who created it: a person's id (`usr_…`), a service token
+             (`organizations/…/tokens/…`) or an agent's identity
+             (`projects/…/identities/…`).
+          readOnly: true
+        expireTime:
+          title: expire_time
+          description: |-
+            (OPTIONAL) When a poll function finishes at the latest: required for it, and at
+             most 30 days from now.
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        ttl:
+          title: ttl
+          description: (OPTIONAL) How long from now until the function expires, in place of `expire_time`.
+          writeOnly: true
+          $ref: '#/components/schemas/google.protobuf.Duration'
+        nextRunTime:
+          title: next_run_time
+          description: |-
+            The next time of a cron function's expression, or a once function's
+             `run_time`, while the function is active. A poll function has none.
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        createTime:
+          title: create_time
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        updateTime:
+          title: update_time
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        etag:
+          type: string
+          title: etag
+          description: (OPTIONAL) Changes whenever the function does. UpdateFunction refuses another one.
+        source:
+          type: string
+          title: source
+          description: |-
+            (OPTIONAL) One JavaScript module, at most 256 KiB. Required at creation; not in
+             the answers of ListFunctions.
+        failureMessage:
+          type: string
+          title: failure_message
+          description: |-
+            What the developer has to change, when Discord refused the bot of a
+             function that is STATE_FAILED.
+          readOnly: true
+        credentials:
+          type: object
+          title: credentials
+          additionalProperties:
+            type: string
+            title: value
+          description: |-
+            (OPTIONAL) Names the function's code uses for credentials of its project,
+             `projects/…/credentials/…`: `ctx.credential(name)` is the credential the
+             name maps to, so the code does not hold the ids of one project. A name
+             is 1 to 64 of a-z, 0-9, `_` and `-`, starting with a letter; at most 32.
+      title: Function
+      additionalProperties: false
+      description: At most one of `cron`, `once`, `poll`, `webhook`, `websocket` may be set.
+    teleonomy.functions.v1.Function.State:
+      type: string
+      title: State
+      enum:
+        - STATE_UNSPECIFIED
+        - STATE_DEPLOYING
+        - STATE_ACTIVE
+        - STATE_FINISHED
+        - STATE_FAILED
+    teleonomy.functions.v1.HmacScheme:
+      type: object
+      properties:
+        algorithm:
+          title: algorithm
+          $ref: '#/components/schemas/teleonomy.functions.v1.HmacScheme.Algorithm'
+        header:
+          type: string
+          title: header
+          description: The header the MAC is in.
+        encoding:
+          title: encoding
+          $ref: '#/components/schemas/teleonomy.functions.v1.HmacScheme.Encoding'
+        prefix:
+          type: string
+          title: prefix
+          description: (OPTIONAL) What the header has before the MAC, such as `sha256=`.
+        idHeader:
+          type: string
+          title: id_header
+          description: (OPTIONAL) The header the delivery's id is in. Without it there is none.
+      title: HmacScheme
+      required:
+        - algorithm
+        - header
+        - encoding
+      additionalProperties: false
+      description: HmacScheme is a sender that writes the MAC of the body in one header.
+    teleonomy.functions.v1.HmacScheme.Algorithm:
+      type: string
+      title: Algorithm
+      enum:
+        - ALGORITHM_UNSPECIFIED
+        - ALGORITHM_SHA256
+        - ALGORITHM_SHA1
+    teleonomy.functions.v1.HmacScheme.Encoding:
+      type: string
+      title: Encoding
+      enum:
+        - ENCODING_UNSPECIFIED
+        - ENCODING_HEX
+        - ENCODING_BASE64
+    teleonomy.functions.v1.ListFunctionsResponse:
+      type: object
+      properties:
+        functions:
+          type: array
+          items:
+            $ref: '#/components/schemas/teleonomy.functions.v1.Function'
+          title: functions
+          description: Ordered by creation time.
+        nextPageToken:
+          type: string
+          title: next_page_token
+      title: ListFunctionsResponse
+      additionalProperties: false
+    teleonomy.functions.v1.ListRunsResponse:
+      type: object
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/teleonomy.functions.v1.Run'
+          title: runs
+        nextPageToken:
+          type: string
+          title: next_page_token
+      title: ListRunsResponse
+      additionalProperties: false
+    teleonomy.functions.v1.OnceTrigger:
+      type: object
+      properties:
+        runTime:
+          title: run_time
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: OnceTrigger
+      required:
+        - runTime
+      additionalProperties: false
+      description: OnceTrigger runs the function at one time in the future.
+    teleonomy.functions.v1.PollTrigger:
+      type: object
+      properties:
+        interval:
+          title: interval
+          description: |-
+            The time from the end of one run to the start of the next: at least 60
+             seconds.
+          $ref: '#/components/schemas/google.protobuf.Duration'
+      title: PollTrigger
+      required:
+        - interval
+      additionalProperties: false
+      description: |-
+        PollTrigger runs the function again and again until a run returns `done`
+         or `expire_time` passes.
+    teleonomy.functions.v1.Run:
+      type: object
+      properties:
+        name:
+          type: string
+          title: name
+          description: (IDENTIFIER) The id is `run_` and 26 random characters.
+        cause:
+          title: cause
+          readOnly: true
+          $ref: '#/components/schemas/teleonomy.functions.v1.Run.Cause'
+        version:
+          type: string
+          title: version
+          format: int64
+          description: The version of the function that ran.
+          readOnly: true
+        state:
+          title: state
+          readOnly: true
+          $ref: '#/components/schemas/teleonomy.functions.v1.Run.State'
+        startTime:
+          title: start_time
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        endTime:
+          title: end_time
+          description: Not set while the run is in progress, like the fields after it.
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        done:
+          type: boolean
+          title: done
+          description: Whether the code returned `done`.
+          readOnly: true
+        result:
+          title: result
+          description: 'What the code returned as `result`: at most 64 KiB.'
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Value'
+        error:
+          type: string
+          title: error
+          description: The message and stack of what a failed run threw.
+          readOnly: true
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/teleonomy.functions.v1.Run.LogEntry'
+          title: log
+          description: Cut at 64 KiB.
+          readOnly: true
+      title: Run
+      additionalProperties: false
+      description: Run is one call of a function's code. Runs are kept with the function.
+    teleonomy.functions.v1.Run.Cause:
+      type: string
+      title: Cause
+      enum:
+        - CAUSE_UNSPECIFIED
+        - CAUSE_SCHEDULE
+        - CAUSE_INVOKE
+        - CAUSE_WEBHOOK
+        - CAUSE_WEBSOCKET
+    teleonomy.functions.v1.Run.LogEntry:
+      type: object
+      properties:
+        writeTime:
+          title: write_time
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        level:
+          type: string
+          title: level
+          description: '`log`, `warn` or `error`.'
+          readOnly: true
+        message:
+          type: string
+          title: message
+          readOnly: true
+      title: LogEntry
+      additionalProperties: false
+      description: One line the code wrote with `console`.
+    teleonomy.functions.v1.Run.State:
+      type: string
+      title: State
+      enum:
+        - STATE_UNSPECIFIED
+        - STATE_RUNNING
+        - STATE_SUCCEEDED
+        - STATE_FAILED
+        - STATE_TIMED_OUT
+    teleonomy.functions.v1.WebhookTrigger:
+      type: object
+      properties:
+        verification:
+          title: verification
+          $ref: '#/components/schemas/teleonomy.functions.v1.WebhookVerification'
+        uri:
+          type: string
+          title: uri
+          description: |-
+            The function's address, `https://<control API>/hooks/{function}`, to
+             give to the sender. Any method; a body of at most 1 MiB.
+          readOnly: true
+      title: WebhookTrigger
+      required:
+        - verification
+      additionalProperties: false
+      description: |-
+        WebhookTrigger runs the function once per request to its address whose
+         signature the Broker verified.
+    teleonomy.functions.v1.WebhookVerification:
+      type: object
+      not:
+        anyOf:
+          - required:
+              - provider
+              - hmac
+          - required:
+              - provider
+              - standardWebhooks
+          - required:
+              - provider
+              - unverified
+          - required:
+              - hmac
+              - standardWebhooks
+          - required:
+              - hmac
+              - unverified
+          - required:
+              - standardWebhooks
+              - unverified
+      properties:
+        credential:
+          type: string
+          title: credential
+          description: |-
+            (OPTIONAL) The credential that holds the signing secret,
+             `projects/…/credentials/…`, of the function's project and for the
+             provider `webhook`. Required except with `unverified`.
+        provider:
+          type: string
+          title: provider
+          description: |-
+            As this provider does, e.g. `stripe`: one that ListProviders lists
+             with webhookVerification.
+        hmac:
+          title: hmac
+          description: One header holds the MAC of the body.
+          $ref: '#/components/schemas/teleonomy.functions.v1.HmacScheme'
+        standardWebhooks:
+          title: standard_webhooks
+          $ref: '#/components/schemas/teleonomy.functions.v1.WebhookVerification.StandardWebhooks'
+        unverified:
+          title: unverified
+          $ref: '#/components/schemas/teleonomy.functions.v1.WebhookVerification.Unverified'
+      title: WebhookVerification
+      additionalProperties: false
+      description: |-
+        WebhookVerification says how a webhook's sender signs its requests, and
+         with which secret.
+
+        At most one of `provider`, `hmac`, `standardWebhooks`, `unverified` may be set.
+    teleonomy.functions.v1.WebhookVerification.StandardWebhooks:
+      type: object
+      title: StandardWebhooks
+      additionalProperties: false
+      description: |-
+        StandardWebhooks is a sender that follows
+         https://github.com/standard-webhooks/standard-webhooks. The delivery's id
+         is `webhook-id`.
+    teleonomy.functions.v1.WebhookVerification.Unverified:
+      type: object
+      title: Unverified
+      additionalProperties: false
+      description: |-
+        How the sender signs, and where the delivery's id is. A request whose
+         delivery id was seen in the last 24 hours gets the answer of the first
+         and does not run again.
+         Unverified is a sender that nothing checks: the function checks the
+         request itself with `ctx.verify`. There is no delivery id.
+    teleonomy.functions.v1.WebsocketTrigger:
+      type: object
+      properties:
+        credential:
+          type: string
+          title: credential
+          description: |-
+            The credential the websocket is opened with,
+             `projects/…/credentials/…`, of the function's project. The
+             function's identity must have access to it.
+        discord:
+          title: discord
+          $ref: '#/components/schemas/teleonomy.functions.v1.DiscordGateway'
+      title: WebsocketTrigger
+      required:
+        - credential
+      additionalProperties: false
+      description: |-
+        WebsocketTrigger runs the function once per event that arrives over a
+         websocket the Broker opens to a service and keeps open. Services that need
+         one each have their own protocol on it, so only those named here can be
+         used.
     teleonomy.identities.v1.Access:
       type: object
       properties:
@@ -2731,6 +3444,33 @@ tags:
     description: What a project's machines may connect to over the network.
   - name: SessionService
     x-displayName: Sessions
+  - name: SkillService
+    x-displayName: Skills
+    description: |-
+      SkillService keeps a project's skills: folders in the Agent Skills format
+       (https://agentskills.io/specification) that a managed identity's Agent
+       Config names. Every change makes a new revision, which never changes
+       afterwards. Whoever may act in the project may call every method, a person,
+       a service token or an agent alike.
+  - name: AgentConfigService
+    x-displayName: Agent config
+    description: |-
+      AgentConfigService keeps what a managed identity's coding agents run
+       with: instructions, skills, MCP servers and the harnesses' own settings.
+       A turn takes the config as it is when the turn starts; a change applies
+       from the next turn.
+  - name: FunctionsService
+    x-displayName: Functions
+    description: |-
+      FunctionsService deploys and runs functions: small pieces of customer
+       JavaScript that run outside every machine, as an agent's identity. Every
+       method finishes its work before it answers; when the functions runtime
+       cannot be reached it is UNAVAILABLE and the same request can be sent again.
+
+       A person and a service token act on every function of the project. An
+       agent (a request with an actor assertion) creates only functions that run
+       as its own identity, and reaches only the functions it created. A
+       function outside the caller's reach is NOT_FOUND.
 paths:
   /v1/encryptionKey:
     get:
@@ -4210,6 +4950,442 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.compute.v1.EnvironmentVariable'
+  /v1/projects/{project}/functions:
+    get:
+      tags:
+        - FunctionsService
+      summary: List functions
+      description: |-
+        ListFunctions lists the project's functions without their source,
+         oldest first. Deleted functions are not listed.
+      operationId: teleonomy.functions.v1.FunctionsService.ListFunctions
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          description: (OPTIONAL) At most this many; 50 if 0, at most 1000.
+          required: false
+          schema:
+            type: integer
+            title: page_size
+            format: int32
+        - name: pageToken
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: string
+            title: page_token
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.ListFunctionsResponse'
+      x-teleonomy-stage: alpha
+    post:
+      tags:
+        - FunctionsService
+      summary: Create a function
+      description: |-
+        CreateFunction deploys version 1 of a function. The control API chooses
+         the id. With a websocket trigger, a credential that Broker does not take
+         the events of is FAILED_PRECONDITION or INVALID_ARGUMENT.
+      operationId: teleonomy.functions.v1.FunctionsService.CreateFunction
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              title: function
+              $ref: '#/components/schemas/teleonomy.functions.v1.Function'
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.Function'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/functions/{function}:
+    get:
+      tags:
+        - FunctionsService
+      summary: Get a function
+      description: GetFunction answers the function with the source of its newest version.
+      operationId: teleonomy.functions.v1.FunctionsService.GetFunction
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.Function'
+      x-teleonomy-stage: alpha
+    delete:
+      tags:
+        - FunctionsService
+      summary: Delete a function
+      description: |-
+        DeleteFunction stops the function and removes its script, its saved
+         state and its runs.
+      operationId: teleonomy.functions.v1.FunctionsService.DeleteFunction
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.protobuf.Empty'
+      x-teleonomy-stage: alpha
+    patch:
+      tags:
+        - FunctionsService
+      summary: Update a function
+      description: |-
+        UpdateFunction changes the source, which makes a new version, the
+         trigger or `expire_time`. Without `update_mask` it changes those of the
+         three that the request sets. A function that is finished or failed runs
+         again only when its trigger changes; otherwise it is FAILED_PRECONDITION.
+         One whose websocket trigger failed also runs again when the request sets
+         the same trigger.
+         An `etag` that is not the function's is ABORTED.
+      operationId: teleonomy.functions.v1.FunctionsService.UpdateFunction
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: updateMask
+          in: query
+          description: |-
+            `source`, `trigger` and `expire_time`, or `*` for all three. `trigger`
+             replaces the trigger with the one in the request, or with none.
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              title: function
+              $ref: '#/components/schemas/teleonomy.functions.v1.Function'
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.Function'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/functions/{function}/runs:
+    get:
+      tags:
+        - FunctionsService
+      summary: List a function's runs
+      description: |-
+        ListRuns lists the function's runs, newest first. A run is kept for 30
+         days, and at most the newest 1,000 are.
+      operationId: teleonomy.functions.v1.FunctionsService.ListRuns
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          description: (OPTIONAL) At most this many; 50 if 0, at most 100.
+          required: false
+          schema:
+            type: integer
+            title: page_size
+            format: int32
+        - name: pageToken
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: string
+            title: page_token
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.ListRunsResponse'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/functions/{function}/runs/{run}:
+    get:
+      tags:
+        - FunctionsService
+      summary: Get a run
+      description: GetRun reads one run of the function.
+      operationId: teleonomy.functions.v1.FunctionsService.GetRun
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: run
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.Run'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/functions/{function}/runs/{run}:wait:
+    post:
+      tags:
+        - FunctionsService
+      summary: Wait for a run
+      description: |-
+        WaitRun waits until the run ended or `timeout` passed, and answers the
+         run as it is then.
+      operationId: teleonomy.functions.v1.FunctionsService.WaitRun
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: run
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                timeout:
+                  title: timeout
+                  description: |-
+                    (OPTIONAL) How long to wait at most: 50 seconds when absent, and no more than 50
+                     seconds.
+                  $ref: '#/components/schemas/google.protobuf.Duration'
+              title: WaitRunRequest
+              additionalProperties: false
+        required: true
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.Run'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/functions/{function}:call:
+    post:
+      tags:
+        - FunctionsService
+      summary: Run a function and wait for it
+      description: |-
+        CallFunction starts one run as InvokeFunction does, ABORTED as it is
+         while another run is in progress, and answers the run once it ended. A
+         run still in progress after 55 seconds is DEADLINE_EXCEEDED with the
+         reason RUN_NOT_FINISHED and the run's name as `run` in the error's
+         metadata; the run goes on, and WaitRun waits for it.
+      operationId: teleonomy.functions.v1.FunctionsService.CallFunction
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  title: body
+                  description: '(OPTIONAL) What the function''s code receives as `event.body`: any JSON value.'
+                  $ref: '#/components/schemas/google.protobuf.Value'
+              title: CallFunctionRequest
+              additionalProperties: false
+        required: true
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.Run'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/functions/{function}:invoke:
+    post:
+      tags:
+        - FunctionsService
+      summary: Start a run
+      description: |-
+        InvokeFunction starts one run now and answers that run, not its result.
+         It does not change when the function runs next. While another run is in
+         progress it is ABORTED: no run started, and the same request succeeds
+         once that run ended. A function that is not active is
+         FAILED_PRECONDITION.
+      operationId: teleonomy.functions.v1.FunctionsService.InvokeFunction
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  title: body
+                  description: '(OPTIONAL) What the function''s code receives as `event.body`: any JSON value.'
+                  $ref: '#/components/schemas/google.protobuf.Value'
+              title: InvokeFunctionRequest
+              additionalProperties: false
+        required: true
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.functions.v1.Run'
+      x-teleonomy-stage: alpha
   /v1/projects/{project}/identities:
     get:
       tags:
@@ -4433,6 +5609,86 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.identities.v1.Access'
+  /v1/projects/{project}/identities/{identity}/agentConfig:
+    get:
+      tags:
+        - AgentConfigService
+      summary: Get an agent's config
+      description: GetAgentConfig answers the identity's config, empty when none was set.
+      operationId: teleonomy.agents.v1.AgentConfigService.GetAgentConfig
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: identity
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
+      x-teleonomy-stage: alpha
+    patch:
+      tags:
+        - AgentConfigService
+      summary: Update an agent's config
+      description: |-
+        UpdateAgentConfig changes the fields in `update_mask`, or without one
+         every field. Every skill it names must be a skill of the project, and a
+         pinned revision one of that skill's.
+      operationId: teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: identity
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: updateMask
+          in: query
+          description: |-
+            Of `instructions`, `skills`, `mcp_servers`, `claude_settings` and
+             `codex_config`, or `*`.
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              title: agent_config
+              $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
+      x-teleonomy-stage: alpha
   /v1/projects/{project}/identities/{identity}/sessions:
     get:
       tags:
@@ -6127,6 +7383,297 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.network.v1.ValidateNetworkPolicyResponse'
+  /v1/projects/{project}/skills:
+    get:
+      tags:
+        - SkillService
+      summary: List skills
+      description: ListSkills lists the project's skills by id.
+      operationId: teleonomy.agents.v1.SkillService.ListSkills
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: integer
+            title: page_size
+            format: int32
+        - name: pageToken
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: string
+            title: page_token
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.ListSkillsResponse'
+      x-teleonomy-stage: alpha
+    post:
+      tags:
+        - SkillService
+      summary: Create a skill
+      description: |-
+        CreateSkill makes the skill and its first revision from `archive`. The
+         skill's id is the `name` in its `SKILL.md`.
+      operationId: teleonomy.agents.v1.SkillService.CreateSkill
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: skillId
+          in: query
+          description: |-
+            (OPTIONAL) The skill's id; when given, the `name` in its `SKILL.md` must be the
+             same. A project has one skill of each name: two would take the same
+             folder in a machine.
+          required: false
+          schema:
+            type: string
+            title: skill_id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              title: skill
+              $ref: '#/components/schemas/teleonomy.agents.v1.Skill'
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.Skill'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/skills/{skill}:
+    get:
+      tags:
+        - SkillService
+      summary: Get a skill
+      description: GetSkill reads one skill.
+      operationId: teleonomy.agents.v1.SkillService.GetSkill
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: skill
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.Skill'
+      x-teleonomy-stage: alpha
+    delete:
+      tags:
+        - SkillService
+      summary: Delete a skill
+      description: |-
+        DeleteSkill removes the skill and all its revisions. A skill that an
+         Agent Config names is FAILED_PRECONDITION.
+      operationId: teleonomy.agents.v1.SkillService.DeleteSkill
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: skill
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.protobuf.Empty'
+      x-teleonomy-stage: alpha
+    patch:
+      tags:
+        - SkillService
+      summary: Update a skill
+      description: |-
+        UpdateSkill makes a new revision from `archive`, which becomes the
+         skill's latest. Its `SKILL.md` keeps the skill's `name`.
+      operationId: teleonomy.agents.v1.SkillService.UpdateSkill
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: skill
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: updateMask
+          in: query
+          description: Only `archive`, or `*`.
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              title: skill
+              $ref: '#/components/schemas/teleonomy.agents.v1.Skill'
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.Skill'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/skills/{skill}/revisions:
+    get:
+      tags:
+        - SkillService
+      summary: List a skill's revisions
+      description: |-
+        ListSkillRevisions lists the skill's revisions, newest first, without
+         their archives.
+      operationId: teleonomy.agents.v1.SkillService.ListSkillRevisions
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: skill
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: integer
+            title: page_size
+            format: int32
+        - name: pageToken
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: string
+            title: page_token
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.ListSkillRevisionsResponse'
+      x-teleonomy-stage: alpha
+  /v1/projects/{project}/skills/{skill}/revisions/{revision}:
+    get:
+      tags:
+        - SkillService
+      summary: Get a skill revision
+      description: |-
+        GetSkillRevision answers the revision; with `view` FULL also its
+         archive, which is how a machine's guest fetches a skill.
+      operationId: teleonomy.agents.v1.SkillService.GetSkillRevision
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: skill
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: revision
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: view
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            title: view
+            $ref: '#/components/schemas/teleonomy.agents.v1.SkillRevisionView'
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.SkillRevision'
+      x-teleonomy-stage: alpha
   /v1/projects/{project}/sshKeys:
     get:
       tags:

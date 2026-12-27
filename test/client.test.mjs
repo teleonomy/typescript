@@ -33,8 +33,12 @@ test('each public operation targets its documented method, path, query and body'
       if (op.requestBody) assert.deepEqual(await request.json(), body)
     }
   }
+  const alpha = Object.values(index).filter(o => o.stage === 'alpha')
+  assert.equal(alpha.filter(o => o.symbol.startsWith('functions.')).length, 10)
+  assert.equal(alpha.filter(o => o.symbol.startsWith('skills.')).length, 7)
+  assert.equal(alpha.filter(o => o.symbol.startsWith('agentConfig.')).length, 2)
   assert.equal(seen.length, Object.keys(index).length)
-  for (const name of ['templates', 'installations', 'agentConfig', 'functions']) assert.equal(tel[name], undefined)
+  for (const name of ['templates', 'installations', 'channels']) assert.equal(tel[name], undefined)
 })
 
 test('preserves query options, opaque cursors, order and empty pages', async () => {

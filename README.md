@@ -61,3 +61,8 @@ function testClient(trustedOrigin: string) {
 ## Publishing
 
 Configure the npm trusted publisher for `@teleonomy/sdk` with GitHub owner `teleonomy`, repository `typescript`, workflow `publish.yml` and environment `npm`. Restrict that environment to the main branch. Run Publish SDK on main with the exact version from package.json. The default run verifies the tested archive and performs an npm dry run. Enable Publish only for a reviewed, unreleased stable version. The publishing job uses OIDC and runs no package scripts.
+
+## Functions, skills and agent configuration
+
+Use `client.functions`, `client.skills` and `client.agentConfig` with an explicit API origin that serves these alpha operations.
+See [the generated reference](REFERENCE.md) for methods and parameters.

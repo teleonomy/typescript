@@ -1,6 +1,6 @@
 # Teleonomy JavaScript and TypeScript reference
 
-OpenAPI SHA-256: `dcce3d165df17147cd165f5e7d3165394ad65e5d1e85ac55aa469512746528a9`
+OpenAPI SHA-256: `cd2f4eb6131eb2244fdc4e920ca9c92088a954e2e7ddf1761c177622f8679e58`
 
 Methods return promises. Pass path IDs in order, then the JSON body when shown, then query options and an optional signal. Errors are TeleonomyError or cancellation.
 
@@ -59,6 +59,20 @@ Methods return promises. Pass path IDs in order, then the JSON body when shown, 
 | `environmentVariables.get(project, environmentVariable, options?)` | `GET /v1/projects/{project}/environmentVariables/{environmentVariable}` | `teleonomy.compute.v1.EnvironmentVariable` | `teleonomy.compute.v1.EnvironmentVariableService.GetEnvironmentVariable` |
 | `environmentVariables.delete(project, environmentVariable, options?)` | `DELETE /v1/projects/{project}/environmentVariables/{environmentVariable}` | `google.protobuf.Empty` | `teleonomy.compute.v1.EnvironmentVariableService.DeleteEnvironmentVariable` |
 | `environmentVariables.update(project, environmentVariable, body: environment_variable, options?)` | `PATCH /v1/projects/{project}/environmentVariables/{environmentVariable}` | `teleonomy.compute.v1.EnvironmentVariable` | `teleonomy.compute.v1.EnvironmentVariableService.UpdateEnvironmentVariable` |
+| `functions.list(project, options?)` | `GET /v1/projects/{project}/functions` | `teleonomy.functions.v1.ListFunctionsResponse` | `teleonomy.functions.v1.FunctionsService.ListFunctions` (alpha) |
+| `functions.listItems(project, options?)` | Paginated helper | Async iterable of functions | |
+| `functions.listAll(project, options?)` | Paginated helper | Array of all functions | |
+| `functions.create(project, body: function, options?)` | `POST /v1/projects/{project}/functions` | `teleonomy.functions.v1.Function` | `teleonomy.functions.v1.FunctionsService.CreateFunction` (alpha) |
+| `functions.get(project, functionId, options?)` | `GET /v1/projects/{project}/functions/{function}` | `teleonomy.functions.v1.Function` | `teleonomy.functions.v1.FunctionsService.GetFunction` (alpha) |
+| `functions.delete(project, functionId, options?)` | `DELETE /v1/projects/{project}/functions/{function}` | `google.protobuf.Empty` | `teleonomy.functions.v1.FunctionsService.DeleteFunction` (alpha) |
+| `functions.update(project, functionId, body: function, options?)` | `PATCH /v1/projects/{project}/functions/{function}` | `teleonomy.functions.v1.Function` | `teleonomy.functions.v1.FunctionsService.UpdateFunction` (alpha) |
+| `functions.listRuns(project, functionId, options?)` | `GET /v1/projects/{project}/functions/{function}/runs` | `teleonomy.functions.v1.ListRunsResponse` | `teleonomy.functions.v1.FunctionsService.ListRuns` (alpha) |
+| `functions.listRunsItems(project, functionId, options?)` | Paginated helper | Async iterable of runs | |
+| `functions.listRunsAll(project, functionId, options?)` | Paginated helper | Array of all runs | |
+| `functions.getRun(project, functionId, run, options?)` | `GET /v1/projects/{project}/functions/{function}/runs/{run}` | `teleonomy.functions.v1.Run` | `teleonomy.functions.v1.FunctionsService.GetRun` (alpha) |
+| `functions.waitRun(project, functionId, run, body: WaitRunRequest, options?)` | `POST /v1/projects/{project}/functions/{function}/runs/{run}:wait` | `teleonomy.functions.v1.Run` | `teleonomy.functions.v1.FunctionsService.WaitRun` (alpha) |
+| `functions.call(project, functionId, body: CallFunctionRequest, options?)` | `POST /v1/projects/{project}/functions/{function}:call` | `teleonomy.functions.v1.Run` | `teleonomy.functions.v1.FunctionsService.CallFunction` (alpha) |
+| `functions.invoke(project, functionId, body: InvokeFunctionRequest, options?)` | `POST /v1/projects/{project}/functions/{function}:invoke` | `teleonomy.functions.v1.Run` | `teleonomy.functions.v1.FunctionsService.InvokeFunction` (alpha) |
 | `identities.list(project, options?)` | `GET /v1/projects/{project}/identities` | `teleonomy.directory.v1.ListIdentitiesResponse` | `teleonomy.directory.v1.ManagedIdentityService.ListIdentities` |
 | `identities.listItems(project, options?)` | Paginated helper | Async iterable of identities | |
 | `identities.listAll(project, options?)` | Paginated helper | Array of all identities | |
@@ -67,6 +81,8 @@ Methods return promises. Pass path IDs in order, then the JSON body when shown, 
 | `identities.deleteManaged(project, identity, options?)` | `DELETE /v1/projects/{project}/identities/{identity}` | `google.protobuf.Empty` | `teleonomy.directory.v1.ManagedIdentityService.DeleteManagedIdentity` |
 | `identities.getAccess(project, identity, options?)` | `GET /v1/projects/{project}/identities/{identity}/access` | `teleonomy.identities.v1.Access` | `teleonomy.identities.v1.IdentityService.GetAccess` |
 | `identities.updateAccess(project, identity, body: access, options?)` | `PATCH /v1/projects/{project}/identities/{identity}/access` | `teleonomy.identities.v1.Access` | `teleonomy.identities.v1.IdentityService.UpdateAccess` |
+| `agentConfig.get(project, identity, options?)` | `GET /v1/projects/{project}/identities/{identity}/agentConfig` | `teleonomy.agents.v1.AgentConfig` | `teleonomy.agents.v1.AgentConfigService.GetAgentConfig` (alpha) |
+| `agentConfig.update(project, identity, body: agent_config, options?)` | `PATCH /v1/projects/{project}/identities/{identity}/agentConfig` | `teleonomy.agents.v1.AgentConfig` | `teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig` (alpha) |
 | `sessions.list(project, identity, options?)` | `GET /v1/projects/{project}/identities/{identity}/sessions` | `teleonomy.sessions.v1.ListSessionsResponse` | `teleonomy.sessions.v1.SessionService.ListSessions` |
 | `sessions.listItems(project, identity, options?)` | Paginated helper | Async iterable of sessions | |
 | `sessions.listAll(project, identity, options?)` | Paginated helper | Array of all sessions | |
@@ -114,6 +130,17 @@ Methods return promises. Pass path IDs in order, then the JSON body when shown, 
 | `networkPolicy.get(project, options?)` | `GET /v1/projects/{project}/networkPolicy` | `teleonomy.network.v1.NetworkPolicy` | `teleonomy.network.v1.NetworkPolicyService.GetNetworkPolicy` |
 | `networkPolicy.update(project, body: network_policy, options?)` | `PATCH /v1/projects/{project}/networkPolicy` | `teleonomy.network.v1.NetworkPolicy` | `teleonomy.network.v1.NetworkPolicyService.UpdateNetworkPolicy` |
 | `networkPolicy.validateNetworkPolicy(project, body: ValidateNetworkPolicyRequest, options?)` | `POST /v1/projects/{project}/networkPolicy:validate` | `teleonomy.network.v1.ValidateNetworkPolicyResponse` | `teleonomy.network.v1.NetworkPolicyService.ValidateNetworkPolicy` |
+| `skills.list(project, options?)` | `GET /v1/projects/{project}/skills` | `teleonomy.agents.v1.ListSkillsResponse` | `teleonomy.agents.v1.SkillService.ListSkills` (alpha) |
+| `skills.listItems(project, options?)` | Paginated helper | Async iterable of skills | |
+| `skills.listAll(project, options?)` | Paginated helper | Array of all skills | |
+| `skills.create(project, body: skill, options?)` | `POST /v1/projects/{project}/skills` | `teleonomy.agents.v1.Skill` | `teleonomy.agents.v1.SkillService.CreateSkill` (alpha) |
+| `skills.get(project, skill, options?)` | `GET /v1/projects/{project}/skills/{skill}` | `teleonomy.agents.v1.Skill` | `teleonomy.agents.v1.SkillService.GetSkill` (alpha) |
+| `skills.delete(project, skill, options?)` | `DELETE /v1/projects/{project}/skills/{skill}` | `google.protobuf.Empty` | `teleonomy.agents.v1.SkillService.DeleteSkill` (alpha) |
+| `skills.update(project, skill, body: skill, options?)` | `PATCH /v1/projects/{project}/skills/{skill}` | `teleonomy.agents.v1.Skill` | `teleonomy.agents.v1.SkillService.UpdateSkill` (alpha) |
+| `skills.listSkillRevisions(project, skill, options?)` | `GET /v1/projects/{project}/skills/{skill}/revisions` | `teleonomy.agents.v1.ListSkillRevisionsResponse` | `teleonomy.agents.v1.SkillService.ListSkillRevisions` (alpha) |
+| `skills.listSkillRevisionsItems(project, skill, options?)` | Paginated helper | Async iterable of skillRevisions | |
+| `skills.listSkillRevisionsAll(project, skill, options?)` | Paginated helper | Array of all skillRevisions | |
+| `skills.getSkillRevision(project, skill, revision, options?)` | `GET /v1/projects/{project}/skills/{skill}/revisions/{revision}` | `teleonomy.agents.v1.SkillRevision` | `teleonomy.agents.v1.SkillService.GetSkillRevision` (alpha) |
 | `sshKeys.list(project, options?)` | `GET /v1/projects/{project}/sshKeys` | `teleonomy.compute.v1.ListSshKeysResponse` | `teleonomy.compute.v1.SshKeyService.ListSshKeys` |
 | `sshKeys.listItems(project, options?)` | Paginated helper | Async iterable of sshKeys | |
 | `sshKeys.listAll(project, options?)` | Paginated helper | Array of all sshKeys | |

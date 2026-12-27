@@ -1,0 +1,104 @@
+{
+  "description": "HTTP behavior every Teleonomy SDK shares. Serve each case's exchanges in order from a local HTTP server, make the call with the token, and compare the requests and the outcome. mode one is a single call; mode all collects every page. respond.drop closes the connection without a response. An expect with refused is a local error raised before any request.",
+  "token": "fixture-token",
+  "cases": [
+    {
+      "name": "one page keeps an explicit false and returns the cursor",
+      "operation": "teleonomy.compute.v1.MachineService.ListMachines", "mode": "one",
+      "path": ["prj_demo"], "query": { "pageSize": 2, "showDeleted": false },
+      "exchanges": [{
+        "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines", "query": { "pageSize": "2", "showDeleted": "false" } },
+        "respond": { "status": 200, "json": { "machines": [{ "name": "projects/prj_demo/machines/mch_1", "memoryLimitBytes": "9007199254740993" }], "nextPageToken": "a+/=" } }
+      }],
+      "expect": { "result": { "machines": [{ "name": "projects/prj_demo/machines/mch_1", "memoryLimitBytes": "9007199254740993" }], "nextPageToken": "a+/=" } }
+    },
+    {
+      "name": "all pages keep order, filters and opaque cursors, and end at an empty page",
+      "operation": "teleonomy.compute.v1.MachineService.ListMachines", "mode": "all",
+      "path": ["prj_demo"], "query": { "pageSize": 1 },
+      "exchanges": [
+        { "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines", "query": { "pageSize": "1" } }, "respond": { "status": 200, "json": { "machines": [{ "name": "first" }], "nextPageToken": "a+/=" } } },
+        { "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines", "query": { "pageSize": "1", "pageToken": "a+/=" } }, "respond": { "status": 200, "json": { "machines": [{ "name": "second" }], "nextPageToken": "end" } } },
+        { "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines", "query": { "pageSize": "1", "pageToken": "end" } }, "respond": { "status": 200, "json": {} } }
+      ],
+      "expect": { "items": [{ "name": "first" }, { "name": "second" }] }
+    },
+    {
+      "name": "a repeated cursor is an invalid response",
+      "operation": "teleonomy.compute.v1.MachineService.ListMachines", "mode": "all", "path": ["prj_demo"],
+      "exchanges": [
+        { "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines", "query": {} }, "respond": { "status": 200, "json": { "nextPageToken": "again" } } },
+        { "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines", "query": { "pageToken": "again" } }, "respond": { "status": 200, "json": { "nextPageToken": "again" } } }
+      ],
+      "expect": { "error": { "status": 0, "code": "invalid_response" } }
+    },
+    {
+      "name": "an update sends an explicit empty value and its mask",
+      "operation": "teleonomy.compute.v1.MachineService.UpdateMachine", "mode": "one",
+      "path": ["prj_demo", "mch_1"], "query": { "updateMask": "displayName" }, "body": { "displayName": "" },
+      "exchanges": [{
+        "request": { "method": "PATCH", "path": "/v1/projects/prj_demo/machines/mch_1", "query": { "updateMask": "displayName" }, "json": { "displayName": "" } },
+        "respond": { "status": 200, "json": { "name": "projects/prj_demo/machines/mch_1" } }
+      }],
+      "expect": { "result": { "name": "projects/prj_demo/machines/mch_1" } }
+    },
+    {
+      "name": "an int64 stays a string on the wire",
+      "operation": "teleonomy.compute.v1.VolumeService.UpdateVolume", "mode": "one",
+      "path": ["prj_demo", "vol_1"], "query": { "updateMask": "sizeBytes" }, "body": { "sizeBytes": "9007199254740993" },
+      "exchanges": [{
+        "request": { "method": "PATCH", "path": "/v1/projects/prj_demo/volumes/vol_1", "query": { "updateMask": "sizeBytes" }, "json": { "sizeBytes": "9007199254740993" } },
+        "respond": { "status": 200, "json": { "sizeBytes": "9007199254740993" } }
+      }],
+      "expect": { "result": { "sizeBytes": "9007199254740993" } }
+    },
+    {
+      "name": "an API refusal keeps its status, code and message",
+      "operation": "teleonomy.compute.v1.MachineService.GetMachine", "mode": "one", "path": ["prj_demo", "mch_1"],
+      "exchanges": [{ "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines/mch_1", "query": {} }, "respond": { "status": 403, "json": { "error": { "code": "denied", "message": "No access" } } } }],
+      "expect": { "error": { "status": 403, "code": "denied", "message": "No access" } }
+    },
+    {
+      "name": "a proxy's text error gets the default for its status",
+      "operation": "teleonomy.compute.v1.MachineService.GetMachine", "mode": "one", "path": ["prj_demo", "mch_1"],
+      "exchanges": [{ "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines/mch_1", "query": {} }, "respond": { "status": 503, "text": "upstream 10.0.0.1 refused" } }],
+      "expect": { "error": { "status": 503, "code": "service_unavailable", "message": "The service is temporarily unavailable." } }
+    },
+    {
+      "name": "malformed JSON is an invalid response",
+      "operation": "teleonomy.compute.v1.MachineService.GetMachine", "mode": "one", "path": ["prj_demo", "mch_1"],
+      "exchanges": [{ "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines/mch_1", "query": {} }, "respond": { "status": 200, "text": "{" } }],
+      "expect": { "error": { "code": "invalid_response" } }
+    },
+    {
+      "name": "a missing body is an invalid response when the operation returns a resource",
+      "operation": "teleonomy.compute.v1.MachineService.GetMachine", "mode": "one", "path": ["prj_demo", "mch_1"],
+      "exchanges": [{ "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines/mch_1", "query": {} }, "respond": { "status": 204 } }],
+      "expect": { "error": { "status": 204, "code": "invalid_response" } }
+    },
+    {
+      "name": "a missing body is success when the operation returns nothing",
+      "operation": "teleonomy.directory.v1.ManagedIdentityService.DeleteManagedIdentity", "mode": "one", "path": ["prj_demo", "prn_1"],
+      "exchanges": [{ "request": { "method": "DELETE", "path": "/v1/projects/prj_demo/identities/prn_1", "query": {} }, "respond": { "status": 204 } }],
+      "expect": { "result": {} }
+    },
+    {
+      "name": "a write whose response is lost is sent once",
+      "operation": "teleonomy.compute.v1.MachineService.CreateMachine", "mode": "one", "path": ["prj_demo"], "body": {},
+      "exchanges": [{ "request": { "method": "POST", "path": "/v1/projects/prj_demo/machines", "query": {}, "json": {} }, "respond": { "drop": true } }],
+      "expect": { "error": { "status": 0, "code": "network_error" } }
+    },
+    {
+      "name": "a redirect is not followed",
+      "operation": "teleonomy.compute.v1.MachineService.GetMachine", "mode": "one", "path": ["prj_demo", "mch_1"],
+      "exchanges": [{ "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines/mch_1", "query": {} }, "respond": { "status": 302, "location": "/v1/projects/prj_demo/machines/mch_2" } }],
+      "expect": { "error": { "status": 0, "code": "network_error" } }
+    },
+    {
+      "name": "an ID that would change the path is refused",
+      "operation": "teleonomy.compute.v1.MachineService.GetMachine", "mode": "one", "path": ["prj_demo", "../other"],
+      "exchanges": [],
+      "expect": { "refused": true }
+    }
+  ]
+}

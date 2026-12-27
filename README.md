@@ -4,17 +4,21 @@ An ESM client for the public Teleonomy REST API. One npm package contains JavaSc
 
 ## Install
 
-Use the [public npm package](https://www.npmjs.com/package/@teleonomy/sdk) in a JavaScript or TypeScript project.
+Add the [public npm package](https://www.npmjs.com/package/@teleonomy/sdk) with your package manager. Every one installs the same package.
 
 ```sh
 npm install @teleonomy/sdk
+# or: pnpm add @teleonomy/sdk
+# or: bun add @teleonomy/sdk
 ```
+
+CI installs the package with these three and runs it on Node.js 22 and Bun. It is ESM only and ships its own type declarations. A TypeScript project that reads `process.env` also needs `@types/node`, and `"types": ["node"]` in its `tsconfig.json` from TypeScript 6.
 
 For complete applications, see [machine provisioning](https://github.com/teleonomy/teleonomy-examples/tree/main/machine-per-user) and [agent prompts](https://github.com/teleonomy/teleonomy-examples/tree/main/agent-prompts).
 
 ## List your machines
 
-In Node.js, set `TELEONOMY_TOKEN` to a project-scoped service token and `TELEONOMY_PROJECT` to the project's ID. Keep tokens out of source files and browser bundles.
+Set `TELEONOMY_TOKEN` to a project-scoped service token and `TELEONOMY_PROJECT` to the project's ID. Keep tokens out of source files and browser bundles.
 
 ```js
 import { createTeleonomy } from '@teleonomy/sdk'
@@ -34,7 +38,7 @@ Resource methods throw `TeleonomyError`. Inspect `status` and `code`. A network 
 
 ## Build and test
 
-Use Node.js 22.18 or newer. The exported source includes the public OpenAPI snapshot. Run `npm ci`, `npm test`, then `npm pack`. The generator writes the schema, resource methods, reference and operation index from the same document. The reference records the SHA-256 digest. To update the client, replace the snapshot with a reviewed public contract and rerun the tests. Review exported method names and schema changes before publishing.
+To work on the SDK itself, use Node.js 22.18 or newer. The exported source includes the public OpenAPI snapshot. Run `npm ci`, `npm test`, then `npm pack`. The generator writes the schema, resource methods, reference and operation index from the same document. The reference records the SHA-256 digest. `http-fixtures.json` holds the HTTP cases that every language's SDK passes against a local server. To update the client, replace the snapshot with a reviewed public contract and rerun the tests. Review exported method names and schema changes before publishing.
 
 ## Contract updates
 
@@ -64,5 +68,5 @@ Configure the npm trusted publisher for `@teleonomy/sdk` with GitHub owner `tele
 
 ## Functions, skills and agent configuration
 
-Use `client.functions`, `client.skills` and `client.agentConfig` with an explicit API origin that serves these alpha operations.
+Use `tel.functions`, `tel.skills` and `tel.agentConfig` with an explicit API origin that serves these alpha operations.
 See [the generated reference](REFERENCE.md) for methods and parameters.

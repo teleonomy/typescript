@@ -34,6 +34,19 @@ jobs:
           npm install --ignore-scripts "$GITHUB_WORKSPACE"/teleonomy-sdk-*.tgz
           "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --strict --module nodenext --target es2022 consumer.ts
           node consumer.js
+      - name: Install the archive with pnpm and Bun
+        run: |
+          set -euo pipefail
+          archive=$(ls "$GITHUB_WORKSPACE"/teleonomy-sdk-*.tgz)
+          for manager in pnpm@11.0.0 bun@1.5.0; do
+            name=${manager%@*}
+            mkdir "$RUNNER_TEMP/$name"
+            cp "$RUNNER_TEMP/consumer/consumer.js" "$RUNNER_TEMP/$name/"
+            cd "$RUNNER_TEMP/$name"
+            echo '{"private":true,"type":"module"}' > package.json
+            npx --yes "$manager" add "$archive"
+            if [[ "$name" == bun ]]; then npx --yes "$manager" consumer.js; else node consumer.js; fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: teleonomy-sdk

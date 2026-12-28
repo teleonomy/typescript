@@ -59,10 +59,16 @@
       "expect": { "error": { "status": 403, "code": "denied", "message": "No access" } }
     },
     {
+      "name": "an API refusal keeps its metadata",
+      "operation": "teleonomy.functions.v1.FunctionsService.CallFunction", "mode": "one", "path": ["prj_demo", "fn_1"], "body": {},
+      "exchanges": [{ "request": { "method": "POST", "path": "/v1/projects/prj_demo/functions/fn_1:call", "query": {}, "json": {} }, "respond": { "status": 504, "json": { "error": { "code": "RUN_NOT_FINISHED", "message": "The run is still going.", "metadata": { "run": "projects/prj_demo/functions/fn_1/runs/run_1" } } } } }],
+      "expect": { "error": { "status": 504, "code": "RUN_NOT_FINISHED", "message": "The run is still going.", "metadata": { "run": "projects/prj_demo/functions/fn_1/runs/run_1" } } }
+    },
+    {
       "name": "a proxy's text error gets the default for its status",
       "operation": "teleonomy.compute.v1.MachineService.GetMachine", "mode": "one", "path": ["prj_demo", "mch_1"],
       "exchanges": [{ "request": { "method": "GET", "path": "/v1/projects/prj_demo/machines/mch_1", "query": {} }, "respond": { "status": 503, "text": "upstream 10.0.0.1 refused" } }],
-      "expect": { "error": { "status": 503, "code": "service_unavailable", "message": "The service is temporarily unavailable." } }
+      "expect": { "error": { "status": 503, "code": "service_unavailable", "message": "The service is temporarily unavailable.", "metadata": {} } }
     },
     {
       "name": "malformed JSON is an invalid response",

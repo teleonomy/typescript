@@ -4,12 +4,15 @@ export class TeleonomyError extends Error {
   // Zero when the transport or JSON parser rejected without a Response.
   readonly status: number
   readonly code: string
+  // What a caller needs to act on some codes, such as the run that RUN_NOT_FINISHED names. Empty for the others.
+  readonly metadata: Readonly<Record<string, string>>
 
-  constructor(status: number, code: string, message: string, options?: ErrorOptions) {
+  constructor(status: number, code: string, message: string, options?: ErrorOptions & { metadata?: Record<string, string> }) {
     super(message, options)
     this.name = 'TeleonomyError'
     this.status = status
     this.code = code
+    this.metadata = options?.metadata ?? {}
   }
 }
 
@@ -33,12 +36,17 @@ function nonblank(value: unknown) {
   return typeof value === 'string' && value.trim() ? value : undefined
 }
 
-// The control API sends {error: {code, message}}. A proxy can send plain
+function strings(value: unknown): Record<string, string> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => typeof v === 'string'))
+}
+
+// The control API sends {error: {code, message, metadata}}. A proxy can send plain
 // text or HTML instead. Never use that body as a user-facing message.
 function httpError(status: number, body: unknown) {
-  const detail = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error
+  const detail = (body as { error?: { code?: unknown; message?: unknown; metadata?: unknown } } | null)?.error
   const [code, message] = defaults[status] ?? ['unknown', `Request failed (HTTP ${status}).`]
-  return new TeleonomyError(status, nonblank(detail?.code) ?? code, nonblank(detail?.message) ?? message)
+  return new TeleonomyError(status, nonblank(detail?.code) ?? code, nonblank(detail?.message) ?? message, { metadata: strings(detail?.metadata) })
 }
 
 function invalidResponse(status: number, cause?: unknown) {

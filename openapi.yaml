@@ -198,9 +198,9 @@ components:
       title: AgentConfig
       additionalProperties: false
       description: |-
-        AgentConfig is what a managed identity's coding agents run with. Each
-         identity has its own. It holds no secret: an MCP server's secret is in
-         a credential of the project, which Broker adds to the requests.
+        AgentConfig is what a machine's coding agents run with. Each machine has
+         its own. It holds no secret: an MCP server's secret is in a credential of
+         the project, which Broker adds to the requests.
     teleonomy.agents.v1.AgentConfig.McpServer:
       type: object
       properties:
@@ -246,7 +246,7 @@ components:
         skill:
           type: string
           title: skill
-          description: A skill of the identity's project, `projects/…/skills/…`.
+          description: A skill of the machine's project, `projects/…/skills/…`.
         revision:
           type: string
           title: revision
@@ -349,9 +349,9 @@ components:
           type: string
           title: creator
           description: |-
-            Who made it: a person's id (`usr_…`), a service token
-             (`organizations/…/tokens/…`) or an agent's identity
-             (`projects/…/identities/…`).
+            Who made it: a person's id (`usr_…`) or a service token
+             (`organizations/…/tokens/…`). A revision made before agents were refused
+             may name an agent's identity (`projects/…/identities/…`).
           readOnly: true
         createTime:
           title: create_time
@@ -490,24 +490,16 @@ components:
     teleonomy.compute.v1.BootVolume:
       type: object
       not:
-        anyOf:
-          - required:
-              - sizeBytes
-              - volume
-          - required:
-              - sizeBytes
-              - sourceSnapshot
-          - required:
-              - volume
-              - sourceSnapshot
+        required:
+          - sizeBytes
+          - volume
       properties:
         sizeBytes:
           type: string
           title: size_bytes
           format: int64
           description: |-
-            A new volume of this size in bytes, made with the machine and removed
-             with it. At least 8 GiB and at most the control API's limit, 500 GiB
+            A new volume of this size in bytes, made with the machine. At least 8 GiB and at most the control API's limit, 500 GiB
              unless configured; INVALID_ARGUMENT otherwise, with the limit and how
              to ask for more.
         volume:
@@ -515,23 +507,26 @@ components:
           title: volume
           description: |-
             A volume of the machine's project that no other machine boots from,
-             deleted or not (FAILED_PRECONDITION otherwise). It is kept when the
-             machine is removed. A volume of another project is INVALID_ARGUMENT.
-        sourceSnapshot:
-          type: string
-          title: source_snapshot
+             deleted or not (FAILED_PRECONDITION otherwise). Its own `auto_delete`
+             says whether it goes with the machine. A volume of another project is
+             INVALID_ARGUMENT.
+        autoDelete:
+          type:
+            - boolean
+            - "null"
+          title: auto_delete
           description: |-
-            A new volume with the files of this snapshot of the machine's project,
-             of the snapshot's size, made with the machine and removed with it. The
-             machine gets SSH host keys of its own. The files are all there, also
-             what the snapshot's machine was signed in to. The snapshot must be
-             `STATE_READY` (FAILED_PRECONDITION otherwise).
+            (OPTIONAL) The new volume's `auto_delete`: whether it is deleted with the machine.
+             False if absent, so the volume is kept. With `volume` it is
+             INVALID_ARGUMENT, true or false: that volume has its own, which
+             UpdateVolume changes. Not in an answer: read it with GetVolume.
+          writeOnly: true
       title: BootVolume
       additionalProperties: false
       description: |-
         BootVolume is where a machine's boot volume comes from: one of these.
 
-        At most one of `sizeBytes`, `volume`, `sourceSnapshot` may be set.
+        At most one of `sizeBytes`, `volume` may be set.
     teleonomy.compute.v1.DownloadMachineFileResponse:
       type: object
       properties:
@@ -680,8 +675,7 @@ components:
             The CA certificates, PEM, that the gateway's TLS certificate chains to.
              Trust exactly these for `uri`, not the system's roots: the gateway's
              certificate is from a private CA, and this answer, over the control
-             API's own TLS, is where its trust comes from (as a kubeconfig's
-             `certificate-authority-data`). Empty: the system's roots.
+             API's own TLS, is where its trust comes from. Empty: the system's roots.
       title: GenerateTunnelTicketResponse
       additionalProperties: false
     teleonomy.compute.v1.ListEnvironmentVariablesResponse:
@@ -851,8 +845,8 @@ components:
         purgeTime:
           title: purge_time
           description: |-
-            When a deleted machine is removed for good, with its boot volume if that
-             was made with it; empty for a machine that is not deleted.
+            When a deleted machine is removed for good, with its boot volume if the
+             volume's `auto_delete` is true; empty for a machine that is not deleted.
           readOnly: true
           $ref: '#/components/schemas/google.protobuf.Timestamp'
         memoryUsedBytes:
@@ -884,10 +878,10 @@ components:
           title: cpus_used
           description: |-
             The CPUs the machine uses now: 0.9 is 90 % of one CPU, and the most is
-             about `cpus`. It is the CPU time the machine's hypervisor process used
-             on the host over the last 2 s, per second: the guest's vCPUs and the
-             work the hypervisor does for its disk and network, so it can pass
-             `cpus` a little. The host measures it; the guest cannot change it.
+             about `cpus`. It is the CPU time the machine took on its host over
+             the last 2 s, per second: the guest's vCPUs and the work its host does
+             for its disk and network, so it can pass `cpus` a little. The host
+             measures it; the guest cannot change it.
              Absent, not 0, when the machine is not running (stopped, suspended,
              starting), for the first seconds after a start, a wake or a move, and
              when no figure arrived in the last 10 s.
@@ -917,9 +911,11 @@ components:
           type: string
           title: identity
           description: |-
-            (IMMUTABLE) (OPTIONAL) The managed identity of the machine, in the same project. Empty for
-             machines whose identity was created automatically, until
-             EnableMachineAgent.
+            (IMMUTABLE) (OPTIONAL) The identity the machine runs as, in the same project. On creation,
+             an identity of the project; left out, the machine gets a new one. The
+             machine's sessions and guest tools need the identity's access to allow
+             the project's Teleonomy credential; a machine made without `identity`
+             has it.
         mounts:
           type: array
           items:
@@ -1232,9 +1228,8 @@ components:
           type: string
           title: resource
           description: |-
-            The id of the machine (`mch_…`), of the volume (`vol_…`, or `shared` for
-             the project's shared volume), or of the snapshot (`snp_…`); only with
-             `USAGE_GROUP_BY_RESOURCE`.
+            The id of the machine (`mch_…`), or of the volume (`vol_…`, or `shared`
+             for the project's shared volume); only with `USAGE_GROUP_BY_RESOURCE`.
         machine:
           type: string
           title: machine
@@ -1280,14 +1275,6 @@ components:
           description: |-
             The provisioned size of the volumes, in MiB·h (mebibytes × hours),
              counted by the hour. Not how much of them was filled.
-        snapshotMibHours:
-          type: string
-          title: snapshot_mib_hours
-          format: int64
-          description: |-
-            What is stored of the snapshots, backups among them, in MiB·h, counted
-             by the hour: compressed, and only what changed since the volume's
-             snapshot before.
         sharedVolumeMibHours:
           type: string
           title: shared_volume_mib_hours
@@ -1366,8 +1353,10 @@ components:
           type: string
           title: identity
           description: |-
-            The managed identity whose volume this is: it is kept when its machine
-             is removed, and the identity's next machine boots from it. Empty for
+            The identity of the machine the volume was made with, when that
+             identity outlives its machines: one given to CreateMachine in
+             `identity`. It says where the volume comes from and decides nothing: any
+             machine of the project boots from the volume or attaches it. Empty for
              any other volume.
           readOnly: true
         createTime:
@@ -1382,6 +1371,21 @@ components:
              running `machine` has it once this is false again, after about a minute.
              A machine suspended meanwhile gets it after it wakes.
           readOnly: true
+        autoDelete:
+          type:
+            - boolean
+            - "null"
+          title: auto_delete
+          description: |-
+            (OPTIONAL) Whether the volume is deleted, with its files, when the machine that
+             boots from it is removed for good: by ExpungeMachine, or at the
+             `purge_time` of a deleted machine. False unless it was set, so a volume
+             is kept: it then stays in the project with no machine, and another
+             machine can boot from it or attach it. Set on a new volume by
+             CreateMachine's `boot_volume.auto_delete` or by CreateVolume, and
+             changed by UpdateVolume. A machine that only has the volume attached
+             never deletes it. Always set in an answer for a volume of
+             `KIND_DISK`. An update that leaves it out keeps it as it is.
       title: Volume
       additionalProperties: false
       description: |-
@@ -1415,7 +1419,9 @@ components:
           title: provider
           description: |-
             (IMMUTABLE) The provider, as ListProviders names it, e.g. `github`. `custom` is any
-             HTTPS API: destination then says which.
+             HTTPS API: destination then says which. The credential of the project's
+             shared volume has `volume`, which is not in that list: it is made with
+             the volume.
         version:
           type: string
           title: version
@@ -1530,6 +1536,43 @@ components:
       title: EncryptionKey
       additionalProperties: false
       description: The public keyset that sent secrets are encrypted to.
+    teleonomy.credentials.v1.Event:
+      type: object
+      properties:
+        type:
+          type: string
+          title: type
+          description: |-
+            What changed: `oauth.refresh_refused` (the provider refused the refresh),
+             `oauth.refresh_failed` (a refresh failed for a reason retrying may
+             change), `oauth.reauthorization_required` (the version cannot work again
+             without a new consent) or `oauth.recovered`. More types may be added:
+             accept one you do not know.
+          readOnly: true
+        reason:
+          type: string
+          title: reason
+          description: |-
+            A short code for why: `invalid_grant` or `invalid_client` (refused),
+             `provider_unavailable` (failed), `expired` or `unavailable`
+             (reauthorization required), `refreshed` or `reauthorized` (recovered).
+             More reasons may be added: accept one you do not know.
+          readOnly: true
+        version:
+          type: string
+          title: version
+          description: |-
+            The version it is about,
+             `projects/{project}/credentials/{credential}/versions/{version}`.
+          readOnly: true
+        occurTime:
+          title: occur_time
+          description: When the health changed.
+          readOnly: true
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: Event
+      additionalProperties: false
+      description: A change in the health of a credential's OAuth version.
     teleonomy.credentials.v1.ListCredentialsResponse:
       type: object
       properties:
@@ -1542,6 +1585,20 @@ components:
           type: string
           title: next_page_token
       title: ListCredentialsResponse
+      additionalProperties: false
+    teleonomy.credentials.v1.ListEventsResponse:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/teleonomy.credentials.v1.Event'
+          title: events
+          description: The latest first.
+        nextPageToken:
+          type: string
+          title: next_page_token
+      title: ListEventsResponse
       additionalProperties: false
     teleonomy.credentials.v1.ListProvidersResponse:
       type: object
@@ -2012,14 +2069,6 @@ components:
           title: create_time
           readOnly: true
           $ref: '#/components/schemas/google.protobuf.Timestamp'
-        managed:
-          type: boolean
-          title: managed
-          description: |-
-            Whether the identity is an agent's, made with `:createManaged`: it can
-             own a machine, a volume and sessions. An identity made with `POST
-             …/identities` is not.
-          readOnly: true
         disableTime:
           title: disable_time
           description: When the identity was disabled; unset while it is enabled.
@@ -2200,9 +2249,8 @@ components:
           type: string
           title: kind
           description: |-
-            What is counted, such as `machines`, `identities`, `credentials` or
-             `vpns`. `managedIdentities` are the identities among `identities` that
-             the platform manages, and `serviceTokens` the project's live tokens.
+            What is counted, such as `machines`, `volumes`, `identities` or
+             `credentials`. `serviceTokens` are the project's live tokens.
           readOnly: true
         count:
           type: integer
@@ -3412,19 +3460,19 @@ tags:
        deleted.
        Two machines writing one file at once lose one write, never mix them;
        file locks do not hold across machines.
-  - name: ManagedIdentityService
+  - name: ProjectIdentityService
     x-displayName: Identities
     description: |-
-      The identities of a project, which its agents' requests act as: those
-      of its agents (`managed`), which own a machine and its sessions, and
-      the others, and the access of each: the credentials it may use.
+      The identities of a project, which its machines' requests act as, and
+      the access of each: the credentials it may use. A machine created
+      without one gets a new identity of its own.
   - name: IdentityService
     x-displayName: Identities
     description: |-
       IdentityService makes and disables a project's identities, which an
        agent's requests act as, and keeps each one's access: the credentials it
-       may use. Reading an identity, and an agent's own, are under
-       ManagedIdentityService.
+       may use. Reading and deleting an identity are under
+       ProjectIdentityService.
   - name: CredentialService
     x-displayName: Credentials
     description: |-
@@ -3448,17 +3496,18 @@ tags:
     x-displayName: Skills
     description: |-
       SkillService keeps a project's skills: folders in the Agent Skills format
-       (https://agentskills.io/specification) that a managed identity's Agent
-       Config names. Every change makes a new revision, which never changes
-       afterwards. Whoever may act in the project may call every method, a person,
-       a service token or an agent alike.
+       (https://agentskills.io/specification) that a machine's Agent Config
+       names. Every change makes a new revision, which never changes
+       afterwards. Whoever may act in the project may call every method, a person
+       or a service token; an agent may read, and its changes are PERMISSION_DENIED.
   - name: AgentConfigService
     x-displayName: Agent config
     description: |-
-      AgentConfigService keeps what a managed identity's coding agents run
-       with: instructions, skills, MCP servers and the harnesses' own settings.
-       A turn takes the config as it is when the turn starts; a change applies
-       from the next turn.
+      AgentConfigService keeps what a machine's coding agents run with:
+       instructions, skills, MCP servers and the harnesses' own settings. A turn
+       takes the config as it is when the turn starts; a change applies from the
+       next turn. The config is kept with the machine's identity, and goes when
+       that identity is deleted.
   - name: FunctionsService
     x-displayName: Functions
     description: |-
@@ -4353,6 +4402,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.credentials.v1.Credential'
+  /v1/projects/{project}/credentials/{credential}/events:
+    get:
+      tags:
+        - CredentialService
+      summary: List events
+      description: |-
+        ListEvents returns the changes in the health of a credential's OAuth
+         versions in the last 7 days, the latest first, at most the latest 1000.
+      operationId: teleonomy.credentials.v1.CredentialService.ListEvents
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: credential
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          description: (OPTIONAL) At most this many; 50 if 0, at most 1000.
+          required: false
+          schema:
+            type: integer
+            title: page_size
+            format: int32
+        - name: pageToken
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: string
+            title: page_token
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.credentials.v1.ListEventsResponse'
   /v1/projects/{project}/credentials/{credential}/oauthClient:
     get:
       tags:
@@ -4924,8 +5021,10 @@ paths:
           in: query
           description: |-
             value for a variable, encrypted_value for a secret, or "*" for either.
-             Empty replaces the value that is set. key and secret cannot be
-             updated (IMMUTABLE_FIELD).
+             Empty replaces the value that is set; if none is set, nothing changes
+             and the answer is the variable as it is. To empty a variable's value,
+             name value here and leave it empty. key and secret cannot be updated
+             (IMMUTABLE_FIELD).
           required: false
           schema:
             type: string
@@ -5389,10 +5488,10 @@ paths:
   /v1/projects/{project}/identities:
     get:
       tags:
-        - ManagedIdentityService
+        - ProjectIdentityService
       summary: List identities
-      description: 'List the project''s identities: the agents'' (`managed`) and the others.'
-      operationId: teleonomy.directory.v1.ManagedIdentityService.ListIdentities
+      description: List the project's identities.
+      operationId: teleonomy.directory.v1.ProjectIdentityService.ListIdentities
       parameters:
         - name: project
           in: path
@@ -5432,9 +5531,11 @@ paths:
         - IdentityService
       summary: Create an identity
       description: |-
-        CreateIdentity makes an identity in the project that is not an agent's:
-         it owns no machine or sessions. Use ManagedIdentityService's
-         CreateManagedIdentity for an agent.
+        CreateIdentity makes an identity in the project. It may use nothing
+         until its access says so: to let it call this API, allow it the
+         project's credential of the provider `teleonomy`. A machine runs as it
+         when CreateMachine names it in `identity`; a machine created without
+         one gets a new identity of its own.
       operationId: teleonomy.identities.v1.IdentityService.CreateIdentity
       parameters:
         - name: project
@@ -5466,10 +5567,10 @@ paths:
   /v1/projects/{project}/identities/{identity}:
     get:
       tags:
-        - ManagedIdentityService
+        - ProjectIdentityService
       summary: Get an identity
-      description: Read an identity of the project, an agent's or another.
-      operationId: teleonomy.directory.v1.ManagedIdentityService.GetIdentity
+      description: Read an identity of the project.
+      operationId: teleonomy.directory.v1.ProjectIdentityService.GetIdentity
       parameters:
         - name: project
           in: path
@@ -5496,10 +5597,16 @@ paths:
                 $ref: '#/components/schemas/teleonomy.directory.v1.Identity'
     delete:
       tags:
-        - ManagedIdentityService
-      summary: Delete an agent's identity
-      description: Disable an agent's identity and delete its machine, volume and sessions.
-      operationId: teleonomy.directory.v1.ManagedIdentityService.DeleteManagedIdentity
+        - ProjectIdentityService
+      summary: Delete an identity
+      description: |-
+        Disable the identity, as `:disable` does, and delete its sessions, its
+         Agent Config and its channels. An identity that a machine uses, deleted
+         or not, is FAILED_PRECONDITION: expunge that machine first. No volume
+         is deleted. The
+         identity is still listed afterwards, with its `disable_time`; deleting
+         it again is NOT_FOUND.
+      operationId: teleonomy.directory.v1.ProjectIdentityService.DeleteIdentity
       parameters:
         - name: project
           in: path
@@ -5580,7 +5687,11 @@ paths:
             type: string
         - name: updateMask
           in: query
-          description: Only "statements" may be updated; empty or unset means all.
+          description: |-
+            Only "statements" may be updated. Empty or unset replaces the statements
+             with those that are set; if none is set, nothing changes and the answer
+             is the access as it is. To remove every statement, name statements here
+             and leave it empty.
           required: false
           schema:
             type: string
@@ -5609,559 +5720,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.identities.v1.Access'
-  /v1/projects/{project}/identities/{identity}/agentConfig:
-    get:
-      tags:
-        - AgentConfigService
-      summary: Get an agent's config
-      description: GetAgentConfig answers the identity's config, empty when none was set.
-      operationId: teleonomy.agents.v1.AgentConfigService.GetAgentConfig
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
-      x-teleonomy-stage: alpha
-    patch:
-      tags:
-        - AgentConfigService
-      summary: Update an agent's config
-      description: |-
-        UpdateAgentConfig changes the fields in `update_mask`, or without one
-         every field. Every skill it names must be a skill of the project, and a
-         pinned revision one of that skill's.
-      operationId: teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: updateMask
-          in: query
-          description: |-
-            Of `instructions`, `skills`, `mcp_servers`, `claude_settings` and
-             `codex_config`, or `*`.
-          required: false
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              title: agent_config
-              $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
-      x-teleonomy-stage: alpha
-  /v1/projects/{project}/identities/{identity}/sessions:
-    get:
-      tags:
-        - SessionService
-      summary: List sessions
-      description: ListSessions lists the managed identity's sessions.
-      operationId: teleonomy.sessions.v1.SessionService.ListSessions
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: pageSize
-          in: query
-          description: '(OPTIONAL) '
-          required: false
-          schema:
-            type: integer
-            title: page_size
-            format: int32
-        - name: pageToken
-          in: query
-          description: '(OPTIONAL) '
-          required: false
-          schema:
-            type: string
-            title: page_token
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.ListSessionsResponse'
-  /v1/projects/{project}/identities/{identity}/sessions/{session}:
-    get:
-      tags:
-        - SessionService
-      summary: Get a session
-      description: |-
-        GetSession reads one session: its harness, whether it is running, and who
-         holds it.
-      operationId: teleonomy.sessions.v1.SessionService.GetSession
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: session
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.Session'
-    patch:
-      tags:
-        - SessionService
-      summary: Update a session
-      description: |-
-        UpdateSession changes `title`, and `whenHeld`: what an input does while a
-         person holds the session, `wait` or, for codex only, `inject`.
-      operationId: teleonomy.sessions.v1.SessionService.UpdateSession
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: session
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: updateMask
-          in: query
-          description: Comma-separated field paths in lowerCamelCase (for example, `user.displayName,photo`).
-          required: false
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              title: session
-              $ref: '#/components/schemas/teleonomy.sessions.v1.Session'
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.Session'
-  /v1/projects/{project}/identities/{identity}/sessions/{session}/records:
-    get:
-      tags:
-        - SessionService
-      summary: List a session's records
-      description: |-
-        ListRecords lists the messages of the session's conversation that the
-         machine could read, those of a person at the machine's console included.
-      operationId: teleonomy.sessions.v1.SessionService.ListRecords
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: session
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: pageSize
-          in: query
-          description: '(OPTIONAL) '
-          required: false
-          schema:
-            type: integer
-            title: page_size
-            format: int32
-        - name: pageToken
-          in: query
-          description: '(OPTIONAL) '
-          required: false
-          schema:
-            type: string
-            title: page_token
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.ListRecordsResponse'
-  /v1/projects/{project}/identities/{identity}/sessions/{session}/records/{record}:
-    get:
-      tags:
-        - SessionService
-      summary: Get a record
-      description: GetRecord reads one message of the session's conversation.
-      operationId: teleonomy.sessions.v1.SessionService.GetRecord
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: session
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: record
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.Record'
-  /v1/projects/{project}/identities/{identity}/sessions/{session}/turns:
-    get:
-      tags:
-        - SessionService
-      summary: List a session's turns
-      description: |-
-        ListTurns lists the session's turns: the inputs sent to it and what each
-         did.
-      operationId: teleonomy.sessions.v1.SessionService.ListTurns
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: session
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: pageSize
-          in: query
-          description: '(OPTIONAL) '
-          required: false
-          schema:
-            type: integer
-            title: page_size
-            format: int32
-        - name: pageToken
-          in: query
-          description: '(OPTIONAL) '
-          required: false
-          schema:
-            type: string
-            title: page_token
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.ListTurnsResponse'
-  /v1/projects/{project}/identities/{identity}/sessions/{session}/turns/{turn}:
-    get:
-      tags:
-        - SessionService
-      summary: Get a turn
-      description: 'GetTurn reads one turn: its input, its state and its output.'
-      operationId: teleonomy.sessions.v1.SessionService.GetTurn
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: session
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: turn
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.Turn'
-  /v1/projects/{project}/identities/{identity}/sessions/{session}:cancelTurn:
-    post:
-      tags:
-        - SessionService
-      summary: Cancel a turn
-      description: |-
-        CancelTurn cancels a turn that has not started, or asks the machine to stop
-         one that is running. What the turn already did stays done.
-      operationId: teleonomy.sessions.v1.SessionService.CancelTurn
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: session
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                turn:
-                  type: string
-                  title: turn
-              title: CancelTurnRequest
-              required:
-                - turn
-              additionalProperties: false
-        required: true
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.CancelTurnResponse'
-  /v1/projects/{project}/identities/{identity}/sessions/{session}:take:
-    post:
-      tags:
-        - SessionService
-      summary: Take a session
-      description: |-
-        TakeSession asks the machine that holds the session to end the process,
-         so that the inputs sent to it can run; the answer can come while the
-         session is still held. A session that no one holds is
-         FAILED_PRECONDITION. Ask the person first.
-      operationId: teleonomy.sessions.v1.SessionService.TakeSession
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: session
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.Session'
-  /v1/projects/{project}/identities/{identity}/sessions:sendMessage:
-    post:
-      tags:
-        - SessionService
-      summary: Send a message
-      description: |-
-        SendMessage queues `text` as a turn of `session`, or of a new session
-         without one. It answers with the session and `inputId`, the turn to read
-         with GetTurn.
-      operationId: teleonomy.sessions.v1.SessionService.SendMessage
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: identity
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                text:
-                  type: string
-                  title: text
-                session:
-                  type: string
-                  title: session
-                  description: '(OPTIONAL) '
-                harness:
-                  type: string
-                  title: harness
-                  description: '(OPTIONAL) '
-                requestId:
-                  type: string
-                  title: request_id
-                  description: '(OPTIONAL) '
-              title: SendMessageRequest
-              required:
-                - text
-              additionalProperties: false
-        required: true
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.sessions.v1.SendMessageResponse'
   /v1/projects/{project}/identities/{identity}:disable:
     post:
       tags:
@@ -6195,34 +5753,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.identities.v1.Identity'
-  /v1/projects/{project}/identities:createManaged:
-    post:
-      tags:
-        - ManagedIdentityService
-      summary: Create an agent's identity
-      description: |-
-        Create an identity for an agent in the project: it can own a machine, a
-         volume and sessions.
-      operationId: teleonomy.directory.v1.ManagedIdentityService.CreateManagedIdentity
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.directory.v1.Identity'
   /v1/projects/{project}/machines:
     get:
       tags:
@@ -6279,17 +5809,20 @@ paths:
       summary: Create a machine
       description: |-
         CreateMachine makes a machine that boots from `boot_volume`: a new
-         volume, made with the machine and removed with it, or a volume of the
-         project that no other machine boots from, which is kept when the machine
-         is removed. The answer comes at once, with `STATE_CREATING`; read the
+         volume, made with the machine, or a volume of the project that no other
+         machine boots from. The volume is kept when the machine is removed,
+         unless its `auto_delete` is true, which `boot_volume.auto_delete` sets
+         on a new one. The answer comes at once, with `STATE_CREATING`; read the
          machine until it is `STATE_RUNNING`.
 
-         With `identity`, the machine runs as that identity. A managed identity
-         has one machine, deleted or not: a second is ALREADY_EXISTS. Its volume
-         is kept when the machine is removed, and the identity's next machine
-         boots from it: the control API sets `boot_volume.volume` to it, so
-         `boot_volume` is then left out, or names that volume. An identity
-         without one gets a new volume.
+         Without `identity`, the machine gets a new identity of its own, which
+         may call this API and is disabled when the machine is removed. With
+         `identity`, the machine runs as that identity of the project, whose
+         access is not changed; a disabled one is FAILED_PRECONDITION. Such an
+         identity has one machine, deleted or not: a second is ALREADY_EXISTS.
+         It outlives the machine. Its next machine boots from the volume that
+         `boot_volume` says, as any machine does: to go on with the files of the
+         machine before, name that machine's volume in `boot_volume.volume`.
 
          Where plans are sold, so is an organization whose creator has none
          (GetBilling).
@@ -6362,9 +5895,10 @@ paths:
          configured). Until then UndeleteMachine brings it back, and
          ExpungeMachine removes it at once. Its display name is free at once. At
          `purge_time` the machine is removed for good, with its boot volume when
-         that was made with it, and the identity of a machine without a managed
-         identity is disabled. A volume given in `boot_volume.volume` is kept,
-         and so is a managed identity's, for that identity's next machine. A machine with another change in progress
+         the volume's `auto_delete` is true, and the identity that was made with
+         it is disabled, and its sessions, Agent Config and channels deleted. Any
+         other boot volume is kept, as a volume of the project that no machine
+         has, and so is an identity given in `identity`. A machine with another change in progress
          is waited for, up to 20 seconds, and is ABORTED past that. A deleted
          machine is NOT_FOUND.
       operationId: teleonomy.compute.v1.MachineService.DeleteMachine
@@ -6444,6 +5978,86 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.compute.v1.Machine'
+  /v1/projects/{project}/machines/{machine}/agentConfig:
+    get:
+      tags:
+        - AgentConfigService
+      summary: Get an agent's config
+      description: GetAgentConfig answers the machine's config, empty when none was set.
+      operationId: teleonomy.agents.v1.AgentConfigService.GetAgentConfig
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
+      x-teleonomy-stage: alpha
+    patch:
+      tags:
+        - AgentConfigService
+      summary: Update an agent's config
+      description: |-
+        UpdateAgentConfig changes the fields in `update_mask`, or without one
+         every field. Every skill it names must be a skill of the project, and a
+         pinned revision one of that skill's.
+      operationId: teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: updateMask
+          in: query
+          description: |-
+            Of `instructions`, `skills`, `mcp_servers`, `claude_settings` and
+             `codex_config`, or `*`.
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              title: agent_config
+              $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.agents.v1.AgentConfig'
+      x-teleonomy-stage: alpha
   /v1/projects/{project}/machines/{machine}/files:
     get:
       tags:
@@ -6527,7 +6141,7 @@ paths:
 
          Only a running machine answers: any other state is FAILED_PRECONDITION,
          and a suspended machine is not woken. A deleted machine is NOT_FOUND. A
-         machine whose guest or pod started before this method existed is
+         machine that started before this method existed is
          FAILED_PRECONDITION too: stop and start it. A guest that does not answer
          in 5 seconds is UNAVAILABLE.
 
@@ -6559,6 +6173,481 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.compute.v1.ListProcessesResponse'
+  /v1/projects/{project}/machines/{machine}/sessions:
+    get:
+      tags:
+        - SessionService
+      summary: List sessions
+      description: |-
+        ListSessions lists the machine's sessions. They are kept with the
+         machine's identity, and go when that identity is deleted.
+      operationId: teleonomy.sessions.v1.SessionService.ListSessions
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: integer
+            title: page_size
+            format: int32
+        - name: pageToken
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: string
+            title: page_token
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.ListSessionsResponse'
+  /v1/projects/{project}/machines/{machine}/sessions/{session}:
+    get:
+      tags:
+        - SessionService
+      summary: Get a session
+      description: |-
+        GetSession reads one session: its harness, whether it is running, and who
+         holds it.
+      operationId: teleonomy.sessions.v1.SessionService.GetSession
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.Session'
+    patch:
+      tags:
+        - SessionService
+      summary: Update a session
+      description: |-
+        UpdateSession changes `title`, and `whenHeld`: what an input does while a
+         person holds the session, `wait` or, for codex only, `inject`.
+      operationId: teleonomy.sessions.v1.SessionService.UpdateSession
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: updateMask
+          in: query
+          description: Comma-separated field paths in lowerCamelCase (for example, `user.displayName,photo`).
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              title: session
+              $ref: '#/components/schemas/teleonomy.sessions.v1.Session'
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.Session'
+  /v1/projects/{project}/machines/{machine}/sessions/{session}/records:
+    get:
+      tags:
+        - SessionService
+      summary: List a session's records
+      description: |-
+        ListRecords lists the messages of the session's conversation that the
+         machine could read, those of a person at the machine's console included.
+      operationId: teleonomy.sessions.v1.SessionService.ListRecords
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: integer
+            title: page_size
+            format: int32
+        - name: pageToken
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: string
+            title: page_token
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.ListRecordsResponse'
+  /v1/projects/{project}/machines/{machine}/sessions/{session}/records/{record}:
+    get:
+      tags:
+        - SessionService
+      summary: Get a record
+      description: GetRecord reads one message of the session's conversation.
+      operationId: teleonomy.sessions.v1.SessionService.GetRecord
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: record
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.Record'
+  /v1/projects/{project}/machines/{machine}/sessions/{session}/turns:
+    get:
+      tags:
+        - SessionService
+      summary: List a session's turns
+      description: |-
+        ListTurns lists the session's turns: the inputs sent to it and what each
+         did.
+      operationId: teleonomy.sessions.v1.SessionService.ListTurns
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: integer
+            title: page_size
+            format: int32
+        - name: pageToken
+          in: query
+          description: '(OPTIONAL) '
+          required: false
+          schema:
+            type: string
+            title: page_token
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.ListTurnsResponse'
+  /v1/projects/{project}/machines/{machine}/sessions/{session}/turns/{turn}:
+    get:
+      tags:
+        - SessionService
+      summary: Get a turn
+      description: 'GetTurn reads one turn: its input, its state and its output.'
+      operationId: teleonomy.sessions.v1.SessionService.GetTurn
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: turn
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.Turn'
+  /v1/projects/{project}/machines/{machine}/sessions/{session}:cancelTurn:
+    post:
+      tags:
+        - SessionService
+      summary: Cancel a turn
+      description: |-
+        CancelTurn cancels a turn that has not started, or asks the machine to stop
+         one that is running. What the turn already did stays done.
+      operationId: teleonomy.sessions.v1.SessionService.CancelTurn
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                turn:
+                  type: string
+                  title: turn
+              title: CancelTurnRequest
+              required:
+                - turn
+              additionalProperties: false
+        required: true
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.CancelTurnResponse'
+  /v1/projects/{project}/machines/{machine}/sessions/{session}:take:
+    post:
+      tags:
+        - SessionService
+      summary: Take a session
+      description: |-
+        TakeSession asks the machine that holds the session to end the process,
+         so that the inputs sent to it can run; the answer can come while the
+         session is still held. A session that no one holds is
+         FAILED_PRECONDITION. Ask the person first.
+      operationId: teleonomy.sessions.v1.SessionService.TakeSession
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.Session'
+  /v1/projects/{project}/machines/{machine}/sessions:sendMessage:
+    post:
+      tags:
+        - SessionService
+      summary: Send a message
+      description: |-
+        SendMessage queues `text` as a turn of `session`, or of a new session
+         without one. It answers with the session and `inputId`, the turn to read
+         with GetTurn.
+      operationId: teleonomy.sessions.v1.SessionService.SendMessage
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: machine
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  title: text
+                session:
+                  type: string
+                  title: session
+                  description: '(OPTIONAL) '
+                harness:
+                  type: string
+                  title: harness
+                  description: '(OPTIONAL) '
+                requestId:
+                  type: string
+                  title: request_id
+                  description: '(OPTIONAL) '
+              title: SendMessageRequest
+              required:
+                - text
+              additionalProperties: false
+        required: true
+      responses:
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/google.rpc.Status'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/teleonomy.sessions.v1.SendMessageResponse'
   /v1/projects/{project}/machines/{machine}:addFolder:
     post:
       tags:
@@ -6776,45 +6865,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/teleonomy.compute.v1.DownloadMachineFileResponse'
-  /v1/projects/{project}/machines/{machine}:enableAgent:
-    post:
-      tags:
-        - MachineService
-      summary: Make a machine's agent managed
-      description: |-
-        EnableMachineAgent makes the identity that the machine already runs as
-         a managed one, so that it has sessions and can have channels. The
-         machine runs on, and what its access says stays; the agent may also call
-         this API from then on. The identity and the boot volume are then kept
-         when the machine is removed, until the identity is deleted. A machine
-         whose identity is managed is answered as it is. A deleted machine, and
-         one without an identity, is FAILED_PRECONDITION. An agent may not call
-         it.
-      operationId: teleonomy.compute.v1.MachineService.EnableMachineAgent
-      parameters:
-        - name: project
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: machine
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        default:
-          description: An unexpected error response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/google.rpc.Status'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/teleonomy.compute.v1.Machine'
   /v1/projects/{project}/machines/{machine}:expunge:
     post:
       tags:
@@ -6823,8 +6873,8 @@ paths:
       description: |-
         ExpungeMachine removes the machine, deleted or not, for good, as the
          purge at `purge_time` would, without waiting for it: its boot volume
-         goes too when it was made with the machine, and the identity of a
-         machine without a managed identity is disabled. Nothing brings it back. The machine is `STATE_DELETING` until it is gone. A
+         goes too when the volume's `auto_delete` is true, and so does the
+         identity that was made with it. Nothing brings it back. The machine is `STATE_DELETING` until it is gone. A
          machine with another change in progress is waited for, up to 20
          seconds, and is ABORTED past that; one being removed already is a
          success.
@@ -7134,8 +7184,7 @@ paths:
       summary: Undelete a machine
       description: |-
         UndeleteMachine brings back a deleted machine before its `purge_time`,
-         stopped, with its boot volume and, for a machine without a managed identity, its
-         identity: start it to run it. A machine that is not deleted is
+         stopped, with its boot volume and its identity: start it to run it. A machine that is not deleted is
          ALREADY_EXISTS, as is one whose display name another machine of the
          project took since; rename or delete that one.
       operationId: teleonomy.compute.v1.MachineService.UndeleteMachine
@@ -7310,8 +7359,9 @@ paths:
         - name: updateMask
           in: query
           description: |-
-            rules, dns_allowed_hosts or "*". Empty is the fields that the policy has,
-             and rules if it has none of them.
+            rules, dns_allowed_hosts or "*". Empty is the fields that the policy has;
+             if it has none of them, nothing changes and the answer is the policy as
+             it is. To remove every rule, name rules here and leave it empty.
           required: false
           schema:
             type: string
@@ -7933,8 +7983,7 @@ paths:
       description: |-
         DeleteVolume removes the volume and its files for good. A volume a
          machine, deleted or not, boots from or has attached is
-         FAILED_PRECONDITION: expunge the machine or detach the volume first. A managed identity's volume may be deleted once its
-         machine is gone; the identity's next machine then gets a new one.
+         FAILED_PRECONDITION: expunge the machine or detach the volume first.
       operationId: teleonomy.compute.v1.VolumeService.DeleteVolume
       parameters:
         - name: project
@@ -7965,8 +8014,12 @@ paths:
         - VolumeService
       summary: Update a volume
       description: |-
-        UpdateVolume changes `display_name` or `size_bytes`, one of them in a
-         request (INVALID_ARGUMENT for both). The volume grows, never shrinks
+        UpdateVolume changes `display_name`, `size_bytes` or `auto_delete`, one
+         of them in a request (INVALID_ARGUMENT for more). `auto_delete` changes
+         at once, whatever has the volume. While the machine that boots from the
+         volume is being removed for good, false keeps the volume if it is set
+         before the removal reaches the volume's disk; set after that, the
+         request is still answered and the volume goes. The volume grows, never shrinks
          (INVALID_ARGUMENT), while no machine has it or its machine is
          `STATE_RUNNING` or `STATE_STOPPED` (FAILED_PRECONDITION otherwise). It
          answers with the new size. A running machine goes on, and its guest grows
@@ -7989,8 +8042,8 @@ paths:
         - name: updateMask
           in: query
           description: |-
-            The fields to change: `display_name` or `size_bytes`. Omitted: the
-             fields set in `volume`.
+            The fields to change: `display_name`, `size_bytes` or `auto_delete`.
+             Omitted: the fields set in `volume`.
           required: false
           schema:
             type: string
@@ -8328,7 +8381,9 @@ paths:
       parameters:
         - name: pageSize
           in: query
-          description: '(OPTIONAL) '
+          description: |-
+            (OPTIONAL) A page may hold fewer providers than this, or none: the list ends when
+             `next_page_token` is empty.
           required: false
           schema:
             type: integer

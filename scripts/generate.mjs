@@ -19,7 +19,7 @@ const reference = [
 const services = {
   Functions: 'functions', Skill: 'skills', AgentConfig: 'agentConfig',
   Auth: 'auth', Billing: 'billing', Credential: 'credentials', EnvironmentVariable: 'environmentVariables',
-  Identity: 'identities', ManagedIdentity: 'identities', Machine: 'machines', NetworkPolicy: 'networkPolicy',
+  Identity: 'identities', ProjectIdentity: 'identities', Machine: 'machines', NetworkPolicy: 'networkPolicy',
   Organization: 'organizations', Project: 'projects', Provider: 'providers', Session: 'sessions',
   SshKey: 'sshKeys', Token: 'tokens', Usage: 'usage', Volume: 'volumes',
 }
@@ -27,7 +27,7 @@ const lower = value => value[0].toLowerCase() + value.slice(1)
 const names = {
   CreateFunction: 'create', GetFunction: 'get', UpdateFunction: 'update', DeleteFunction: 'delete',
   CallFunction: 'call', InvokeFunction: 'invoke',
-  GetIdentity: 'get', CreateManagedIdentity: 'createManaged', DeleteManagedIdentity: 'deleteManaged' }
+  GetIdentity: 'get', DeleteIdentity: 'delete' }
 const index = {}
 const groups = new Map()
 const ids = new Set()

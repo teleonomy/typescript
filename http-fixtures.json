@@ -84,7 +84,7 @@
     },
     {
       "name": "a missing body is success when the operation returns nothing",
-      "operation": "teleonomy.directory.v1.ManagedIdentityService.DeleteManagedIdentity", "mode": "one", "path": ["prj_demo", "prn_1"],
+      "operation": "teleonomy.directory.v1.ProjectIdentityService.DeleteIdentity", "mode": "one", "path": ["prj_demo", "prn_1"],
       "exchanges": [{ "request": { "method": "DELETE", "path": "/v1/projects/prj_demo/identities/prn_1", "query": {} }, "respond": { "status": 204 } }],
       "expect": { "result": {} }
     },

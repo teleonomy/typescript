@@ -74,7 +74,7 @@ test('reports API errors and never retries uncertain writes', async () => {
     if (calls === 1) return Response.json({ error: { code: 'denied', message: 'No access' } }, { status: 403 })
     throw new TypeError('connection lost')
   } })
-  await assert.rejects(tel.identities.createManaged('p'), e =>
+  await assert.rejects(tel.identities.delete('p', 'i'), e =>
     e instanceof TeleonomyError && e.status === 403 && e.code === 'denied' && e.message === 'No access')
   await assert.rejects(tel.machines.create('p', {}), { code: 'network_error' })
   assert.equal(calls, 2)
@@ -85,7 +85,7 @@ test('validates API origin, resource IDs and response bodies', async () => {
   const tel = createTeleonomy({ fetch: async () => new Response(null, { status: 204 }) })
   await assert.rejects(tel.machines.get('p', '../other'), TypeError)
   await assert.rejects(tel.machines.get('p', 'm'), { code: 'invalid_response' })
-  assert.deepEqual(await tel.identities.deleteManaged('p', 'i'), {})
+  assert.deepEqual(await tel.identities.delete('p', 'i'), {})
   const invalid = createTeleonomy({ fetch: async () => new Response('{') })
   await assert.rejects(invalid.machines.list('p'), { code: 'invalid_response' })
 })

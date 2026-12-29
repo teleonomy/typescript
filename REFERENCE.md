@@ -1,6 +1,6 @@
 # Teleonomy JavaScript and TypeScript reference
 
-OpenAPI SHA-256: `cd2f4eb6131eb2244fdc4e920ca9c92088a954e2e7ddf1761c177622f8679e58`
+OpenAPI SHA-256: `7267f8695720f4ad0004aa487c6c8f0a9f9cf6706ef623bf53c491b8c451a4d0`
 
 Methods return promises. Pass path IDs in order, then the JSON body when shown, then query options and an optional signal. Errors are TeleonomyError or cancellation.
 
@@ -40,6 +40,9 @@ Methods return promises. Pass path IDs in order, then the JSON body when shown, 
 | `credentials.create(project, body: credential, options?)` | `POST /v1/projects/{project}/credentials` | `teleonomy.credentials.v1.Credential` | `teleonomy.credentials.v1.CredentialService.CreateCredential` |
 | `credentials.get(project, credential, options?)` | `GET /v1/projects/{project}/credentials/{credential}` | `teleonomy.credentials.v1.Credential` | `teleonomy.credentials.v1.CredentialService.GetCredential` |
 | `credentials.update(project, credential, body: credential, options?)` | `PATCH /v1/projects/{project}/credentials/{credential}` | `teleonomy.credentials.v1.Credential` | `teleonomy.credentials.v1.CredentialService.UpdateCredential` |
+| `credentials.listEvents(project, credential, options?)` | `GET /v1/projects/{project}/credentials/{credential}/events` | `teleonomy.credentials.v1.ListEventsResponse` | `teleonomy.credentials.v1.CredentialService.ListEvents` |
+| `credentials.listEventsItems(project, credential, options?)` | Paginated helper | Async iterable of events | |
+| `credentials.listEventsAll(project, credential, options?)` | Paginated helper | Array of all events | |
 | `credentials.getOauthClient(project, credential, options?)` | `GET /v1/projects/{project}/credentials/{credential}/oauthClient` | `teleonomy.credentials.v1.OauthClient` | `teleonomy.credentials.v1.CredentialService.GetOauthClient` |
 | `credentials.updateOauthClient(project, credential, body: oauth_client, options?)` | `PATCH /v1/projects/{project}/credentials/{credential}/oauthClient` | `teleonomy.credentials.v1.OauthClient` | `teleonomy.credentials.v1.CredentialService.UpdateOauthClient` |
 | `credentials.getOauthFlow(project, credential, oauthFlow, options?)` | `GET /v1/projects/{project}/credentials/{credential}/oauthFlows/{oauthFlow}` | `teleonomy.credentials.v1.OauthFlow` | `teleonomy.credentials.v1.CredentialService.GetOauthFlow` |
@@ -73,34 +76,15 @@ Methods return promises. Pass path IDs in order, then the JSON body when shown, 
 | `functions.waitRun(project, functionId, run, body: WaitRunRequest, options?)` | `POST /v1/projects/{project}/functions/{function}/runs/{run}:wait` | `teleonomy.functions.v1.Run` | `teleonomy.functions.v1.FunctionsService.WaitRun` (alpha) |
 | `functions.call(project, functionId, body: CallFunctionRequest, options?)` | `POST /v1/projects/{project}/functions/{function}:call` | `teleonomy.functions.v1.Run` | `teleonomy.functions.v1.FunctionsService.CallFunction` (alpha) |
 | `functions.invoke(project, functionId, body: InvokeFunctionRequest, options?)` | `POST /v1/projects/{project}/functions/{function}:invoke` | `teleonomy.functions.v1.Run` | `teleonomy.functions.v1.FunctionsService.InvokeFunction` (alpha) |
-| `identities.list(project, options?)` | `GET /v1/projects/{project}/identities` | `teleonomy.directory.v1.ListIdentitiesResponse` | `teleonomy.directory.v1.ManagedIdentityService.ListIdentities` |
+| `identities.list(project, options?)` | `GET /v1/projects/{project}/identities` | `teleonomy.directory.v1.ListIdentitiesResponse` | `teleonomy.directory.v1.ProjectIdentityService.ListIdentities` |
 | `identities.listItems(project, options?)` | Paginated helper | Async iterable of identities | |
 | `identities.listAll(project, options?)` | Paginated helper | Array of all identities | |
 | `identities.create(project, body: identity, options?)` | `POST /v1/projects/{project}/identities` | `teleonomy.identities.v1.Identity` | `teleonomy.identities.v1.IdentityService.CreateIdentity` |
-| `identities.get(project, identity, options?)` | `GET /v1/projects/{project}/identities/{identity}` | `teleonomy.directory.v1.Identity` | `teleonomy.directory.v1.ManagedIdentityService.GetIdentity` |
-| `identities.deleteManaged(project, identity, options?)` | `DELETE /v1/projects/{project}/identities/{identity}` | `google.protobuf.Empty` | `teleonomy.directory.v1.ManagedIdentityService.DeleteManagedIdentity` |
+| `identities.get(project, identity, options?)` | `GET /v1/projects/{project}/identities/{identity}` | `teleonomy.directory.v1.Identity` | `teleonomy.directory.v1.ProjectIdentityService.GetIdentity` |
+| `identities.delete(project, identity, options?)` | `DELETE /v1/projects/{project}/identities/{identity}` | `google.protobuf.Empty` | `teleonomy.directory.v1.ProjectIdentityService.DeleteIdentity` |
 | `identities.getAccess(project, identity, options?)` | `GET /v1/projects/{project}/identities/{identity}/access` | `teleonomy.identities.v1.Access` | `teleonomy.identities.v1.IdentityService.GetAccess` |
 | `identities.updateAccess(project, identity, body: access, options?)` | `PATCH /v1/projects/{project}/identities/{identity}/access` | `teleonomy.identities.v1.Access` | `teleonomy.identities.v1.IdentityService.UpdateAccess` |
-| `agentConfig.get(project, identity, options?)` | `GET /v1/projects/{project}/identities/{identity}/agentConfig` | `teleonomy.agents.v1.AgentConfig` | `teleonomy.agents.v1.AgentConfigService.GetAgentConfig` (alpha) |
-| `agentConfig.update(project, identity, body: agent_config, options?)` | `PATCH /v1/projects/{project}/identities/{identity}/agentConfig` | `teleonomy.agents.v1.AgentConfig` | `teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig` (alpha) |
-| `sessions.list(project, identity, options?)` | `GET /v1/projects/{project}/identities/{identity}/sessions` | `teleonomy.sessions.v1.ListSessionsResponse` | `teleonomy.sessions.v1.SessionService.ListSessions` |
-| `sessions.listItems(project, identity, options?)` | Paginated helper | Async iterable of sessions | |
-| `sessions.listAll(project, identity, options?)` | Paginated helper | Array of all sessions | |
-| `sessions.get(project, identity, session, options?)` | `GET /v1/projects/{project}/identities/{identity}/sessions/{session}` | `teleonomy.sessions.v1.Session` | `teleonomy.sessions.v1.SessionService.GetSession` |
-| `sessions.update(project, identity, session, body: session, options?)` | `PATCH /v1/projects/{project}/identities/{identity}/sessions/{session}` | `teleonomy.sessions.v1.Session` | `teleonomy.sessions.v1.SessionService.UpdateSession` |
-| `sessions.listRecords(project, identity, session, options?)` | `GET /v1/projects/{project}/identities/{identity}/sessions/{session}/records` | `teleonomy.sessions.v1.ListRecordsResponse` | `teleonomy.sessions.v1.SessionService.ListRecords` |
-| `sessions.listRecordsItems(project, identity, session, options?)` | Paginated helper | Async iterable of records | |
-| `sessions.listRecordsAll(project, identity, session, options?)` | Paginated helper | Array of all records | |
-| `sessions.getRecord(project, identity, session, record, options?)` | `GET /v1/projects/{project}/identities/{identity}/sessions/{session}/records/{record}` | `teleonomy.sessions.v1.Record` | `teleonomy.sessions.v1.SessionService.GetRecord` |
-| `sessions.listTurns(project, identity, session, options?)` | `GET /v1/projects/{project}/identities/{identity}/sessions/{session}/turns` | `teleonomy.sessions.v1.ListTurnsResponse` | `teleonomy.sessions.v1.SessionService.ListTurns` |
-| `sessions.listTurnsItems(project, identity, session, options?)` | Paginated helper | Async iterable of turns | |
-| `sessions.listTurnsAll(project, identity, session, options?)` | Paginated helper | Array of all turns | |
-| `sessions.getTurn(project, identity, session, turn, options?)` | `GET /v1/projects/{project}/identities/{identity}/sessions/{session}/turns/{turn}` | `teleonomy.sessions.v1.Turn` | `teleonomy.sessions.v1.SessionService.GetTurn` |
-| `sessions.cancelTurn(project, identity, session, body: CancelTurnRequest, options?)` | `POST /v1/projects/{project}/identities/{identity}/sessions/{session}:cancelTurn` | `teleonomy.sessions.v1.CancelTurnResponse` | `teleonomy.sessions.v1.SessionService.CancelTurn` |
-| `sessions.takeSession(project, identity, session, options?)` | `POST /v1/projects/{project}/identities/{identity}/sessions/{session}:take` | `teleonomy.sessions.v1.Session` | `teleonomy.sessions.v1.SessionService.TakeSession` |
-| `sessions.sendMessage(project, identity, body: SendMessageRequest, options?)` | `POST /v1/projects/{project}/identities/{identity}/sessions:sendMessage` | `teleonomy.sessions.v1.SendMessageResponse` | `teleonomy.sessions.v1.SessionService.SendMessage` |
 | `identities.disableIdentity(project, identity, options?)` | `POST /v1/projects/{project}/identities/{identity}:disable` | `teleonomy.identities.v1.Identity` | `teleonomy.identities.v1.IdentityService.DisableIdentity` |
-| `identities.createManaged(project, options?)` | `POST /v1/projects/{project}/identities:createManaged` | `teleonomy.directory.v1.Identity` | `teleonomy.directory.v1.ManagedIdentityService.CreateManagedIdentity` |
 | `machines.list(project, options?)` | `GET /v1/projects/{project}/machines` | `teleonomy.compute.v1.ListMachinesResponse` | `teleonomy.compute.v1.MachineService.ListMachines` |
 | `machines.listItems(project, options?)` | Paginated helper | Async iterable of machines | |
 | `machines.listAll(project, options?)` | Paginated helper | Array of all machines | |
@@ -108,15 +92,32 @@ Methods return promises. Pass path IDs in order, then the JSON body when shown, 
 | `machines.get(project, machine, options?)` | `GET /v1/projects/{project}/machines/{machine}` | `teleonomy.compute.v1.Machine` | `teleonomy.compute.v1.MachineService.GetMachine` |
 | `machines.delete(project, machine, options?)` | `DELETE /v1/projects/{project}/machines/{machine}` | `teleonomy.compute.v1.Machine` | `teleonomy.compute.v1.MachineService.DeleteMachine` |
 | `machines.update(project, machine, body: machine, options?)` | `PATCH /v1/projects/{project}/machines/{machine}` | `teleonomy.compute.v1.Machine` | `teleonomy.compute.v1.MachineService.UpdateMachine` |
+| `agentConfig.get(project, machine, options?)` | `GET /v1/projects/{project}/machines/{machine}/agentConfig` | `teleonomy.agents.v1.AgentConfig` | `teleonomy.agents.v1.AgentConfigService.GetAgentConfig` (alpha) |
+| `agentConfig.update(project, machine, body: agent_config, options?)` | `PATCH /v1/projects/{project}/machines/{machine}/agentConfig` | `teleonomy.agents.v1.AgentConfig` | `teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig` (alpha) |
 | `machines.listMachineFiles(project, machine, options?)` | `GET /v1/projects/{project}/machines/{machine}/files` | `teleonomy.compute.v1.ListMachineFilesResponse` | `teleonomy.compute.v1.MachineService.ListMachineFiles` |
 | `machines.listMachineFilesItems(project, machine, options?)` | Paginated helper | Async iterable of machineFiles | |
 | `machines.listMachineFilesAll(project, machine, options?)` | Paginated helper | Array of all machineFiles | |
 | `machines.listProcesses(project, machine, options?)` | `GET /v1/projects/{project}/machines/{machine}/processes` | `teleonomy.compute.v1.ListProcessesResponse` | `teleonomy.compute.v1.MachineService.ListProcesses` |
+| `sessions.list(project, machine, options?)` | `GET /v1/projects/{project}/machines/{machine}/sessions` | `teleonomy.sessions.v1.ListSessionsResponse` | `teleonomy.sessions.v1.SessionService.ListSessions` |
+| `sessions.listItems(project, machine, options?)` | Paginated helper | Async iterable of sessions | |
+| `sessions.listAll(project, machine, options?)` | Paginated helper | Array of all sessions | |
+| `sessions.get(project, machine, session, options?)` | `GET /v1/projects/{project}/machines/{machine}/sessions/{session}` | `teleonomy.sessions.v1.Session` | `teleonomy.sessions.v1.SessionService.GetSession` |
+| `sessions.update(project, machine, session, body: session, options?)` | `PATCH /v1/projects/{project}/machines/{machine}/sessions/{session}` | `teleonomy.sessions.v1.Session` | `teleonomy.sessions.v1.SessionService.UpdateSession` |
+| `sessions.listRecords(project, machine, session, options?)` | `GET /v1/projects/{project}/machines/{machine}/sessions/{session}/records` | `teleonomy.sessions.v1.ListRecordsResponse` | `teleonomy.sessions.v1.SessionService.ListRecords` |
+| `sessions.listRecordsItems(project, machine, session, options?)` | Paginated helper | Async iterable of records | |
+| `sessions.listRecordsAll(project, machine, session, options?)` | Paginated helper | Array of all records | |
+| `sessions.getRecord(project, machine, session, record, options?)` | `GET /v1/projects/{project}/machines/{machine}/sessions/{session}/records/{record}` | `teleonomy.sessions.v1.Record` | `teleonomy.sessions.v1.SessionService.GetRecord` |
+| `sessions.listTurns(project, machine, session, options?)` | `GET /v1/projects/{project}/machines/{machine}/sessions/{session}/turns` | `teleonomy.sessions.v1.ListTurnsResponse` | `teleonomy.sessions.v1.SessionService.ListTurns` |
+| `sessions.listTurnsItems(project, machine, session, options?)` | Paginated helper | Async iterable of turns | |
+| `sessions.listTurnsAll(project, machine, session, options?)` | Paginated helper | Array of all turns | |
+| `sessions.getTurn(project, machine, session, turn, options?)` | `GET /v1/projects/{project}/machines/{machine}/sessions/{session}/turns/{turn}` | `teleonomy.sessions.v1.Turn` | `teleonomy.sessions.v1.SessionService.GetTurn` |
+| `sessions.cancelTurn(project, machine, session, body: CancelTurnRequest, options?)` | `POST /v1/projects/{project}/machines/{machine}/sessions/{session}:cancelTurn` | `teleonomy.sessions.v1.CancelTurnResponse` | `teleonomy.sessions.v1.SessionService.CancelTurn` |
+| `sessions.takeSession(project, machine, session, options?)` | `POST /v1/projects/{project}/machines/{machine}/sessions/{session}:take` | `teleonomy.sessions.v1.Session` | `teleonomy.sessions.v1.SessionService.TakeSession` |
+| `sessions.sendMessage(project, machine, body: SendMessageRequest, options?)` | `POST /v1/projects/{project}/machines/{machine}/sessions:sendMessage` | `teleonomy.sessions.v1.SendMessageResponse` | `teleonomy.sessions.v1.SessionService.SendMessage` |
 | `machines.addMachineFolder(project, machine, body: AddMachineFolderRequest, options?)` | `POST /v1/projects/{project}/machines/{machine}:addFolder` | `teleonomy.compute.v1.AddMachineFolderResponse` | `teleonomy.compute.v1.MachineService.AddMachineFolder` |
 | `machines.attachVolume(project, machine, body: AttachVolumeRequest, options?)` | `POST /v1/projects/{project}/machines/{machine}:attachVolume` | `teleonomy.compute.v1.Machine` | `teleonomy.compute.v1.MachineService.AttachVolume` |
 | `machines.detachVolume(project, machine, body: DetachVolumeRequest, options?)` | `POST /v1/projects/{project}/machines/{machine}:detachVolume` | `teleonomy.compute.v1.Machine` | `teleonomy.compute.v1.MachineService.DetachVolume` |
 | `machines.downloadMachineFile(project, machine, options)` | `GET /v1/projects/{project}/machines/{machine}:downloadFile` | `teleonomy.compute.v1.DownloadMachineFileResponse` | `teleonomy.compute.v1.MachineService.DownloadMachineFile` |
-| `machines.enableMachineAgent(project, machine, options?)` | `POST /v1/projects/{project}/machines/{machine}:enableAgent` | `teleonomy.compute.v1.Machine` | `teleonomy.compute.v1.MachineService.EnableMachineAgent` |
 | `machines.expunge(project, machine, options?)` | `POST /v1/projects/{project}/machines/{machine}:expunge` | `google.protobuf.Empty` | `teleonomy.compute.v1.MachineService.ExpungeMachine` |
 | `machines.generateTunnelTicket(project, machine, body: GenerateTunnelTicketRequest, options?)` | `POST /v1/projects/{project}/machines/{machine}:generateTunnelTicket` | `teleonomy.compute.v1.GenerateTunnelTicketResponse` | `teleonomy.compute.v1.MachineService.GenerateTunnelTicket` |
 | `machines.queryMachineUsage(project, machine, options?)` | `GET /v1/projects/{project}/machines/{machine}:queryUsage` | `teleonomy.compute.v1.QueryMachineUsageResponse` | `teleonomy.compute.v1.MachineService.QueryMachineUsage` |

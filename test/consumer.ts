@@ -16,7 +16,7 @@ async function checkContracts() {
     identity: 'projects/prj_demo/identities/prn_runner', source: 'export default { async run() {} }',
   })
   if (!fn.name) throw Error('Missing function name')
-  await client.agentConfig.get('prj_demo', 'prn_agent')
+  await client.agentConfig.get('prj_demo', 'mch_agent')
   await client.skills.get('prj_demo', 'minutes')
   return fn.name
 }

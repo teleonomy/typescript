@@ -129,6 +129,11 @@
     "path": "/v1/projects/{project}/credentials/{credential}",
     "symbol": "credentials.update"
   },
+  "teleonomy.credentials.v1.CredentialService.ListEvents": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/credentials/{credential}/events",
+    "symbol": "credentials.listEvents"
+  },
   "teleonomy.credentials.v1.CredentialService.GetOauthClient": {
     "method": "GET",
     "path": "/v1/projects/{project}/credentials/{credential}/oauthClient",
@@ -264,7 +269,7 @@
     "symbol": "functions.invoke",
     "stage": "alpha"
   },
-  "teleonomy.directory.v1.ManagedIdentityService.ListIdentities": {
+  "teleonomy.directory.v1.ProjectIdentityService.ListIdentities": {
     "method": "GET",
     "path": "/v1/projects/{project}/identities",
     "symbol": "identities.list"
@@ -274,15 +279,15 @@
     "path": "/v1/projects/{project}/identities",
     "symbol": "identities.create"
   },
-  "teleonomy.directory.v1.ManagedIdentityService.GetIdentity": {
+  "teleonomy.directory.v1.ProjectIdentityService.GetIdentity": {
     "method": "GET",
     "path": "/v1/projects/{project}/identities/{identity}",
     "symbol": "identities.get"
   },
-  "teleonomy.directory.v1.ManagedIdentityService.DeleteManagedIdentity": {
+  "teleonomy.directory.v1.ProjectIdentityService.DeleteIdentity": {
     "method": "DELETE",
     "path": "/v1/projects/{project}/identities/{identity}",
-    "symbol": "identities.deleteManaged"
+    "symbol": "identities.delete"
   },
   "teleonomy.identities.v1.IdentityService.GetAccess": {
     "method": "GET",
@@ -294,77 +299,10 @@
     "path": "/v1/projects/{project}/identities/{identity}/access",
     "symbol": "identities.updateAccess"
   },
-  "teleonomy.agents.v1.AgentConfigService.GetAgentConfig": {
-    "method": "GET",
-    "path": "/v1/projects/{project}/identities/{identity}/agentConfig",
-    "symbol": "agentConfig.get",
-    "stage": "alpha"
-  },
-  "teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig": {
-    "method": "PATCH",
-    "path": "/v1/projects/{project}/identities/{identity}/agentConfig",
-    "symbol": "agentConfig.update",
-    "stage": "alpha"
-  },
-  "teleonomy.sessions.v1.SessionService.ListSessions": {
-    "method": "GET",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions",
-    "symbol": "sessions.list"
-  },
-  "teleonomy.sessions.v1.SessionService.GetSession": {
-    "method": "GET",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions/{session}",
-    "symbol": "sessions.get"
-  },
-  "teleonomy.sessions.v1.SessionService.UpdateSession": {
-    "method": "PATCH",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions/{session}",
-    "symbol": "sessions.update"
-  },
-  "teleonomy.sessions.v1.SessionService.ListRecords": {
-    "method": "GET",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions/{session}/records",
-    "symbol": "sessions.listRecords"
-  },
-  "teleonomy.sessions.v1.SessionService.GetRecord": {
-    "method": "GET",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions/{session}/records/{record}",
-    "symbol": "sessions.getRecord"
-  },
-  "teleonomy.sessions.v1.SessionService.ListTurns": {
-    "method": "GET",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions/{session}/turns",
-    "symbol": "sessions.listTurns"
-  },
-  "teleonomy.sessions.v1.SessionService.GetTurn": {
-    "method": "GET",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions/{session}/turns/{turn}",
-    "symbol": "sessions.getTurn"
-  },
-  "teleonomy.sessions.v1.SessionService.CancelTurn": {
-    "method": "POST",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions/{session}:cancelTurn",
-    "symbol": "sessions.cancelTurn"
-  },
-  "teleonomy.sessions.v1.SessionService.TakeSession": {
-    "method": "POST",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions/{session}:take",
-    "symbol": "sessions.takeSession"
-  },
-  "teleonomy.sessions.v1.SessionService.SendMessage": {
-    "method": "POST",
-    "path": "/v1/projects/{project}/identities/{identity}/sessions:sendMessage",
-    "symbol": "sessions.sendMessage"
-  },
   "teleonomy.identities.v1.IdentityService.DisableIdentity": {
     "method": "POST",
     "path": "/v1/projects/{project}/identities/{identity}:disable",
     "symbol": "identities.disableIdentity"
-  },
-  "teleonomy.directory.v1.ManagedIdentityService.CreateManagedIdentity": {
-    "method": "POST",
-    "path": "/v1/projects/{project}/identities:createManaged",
-    "symbol": "identities.createManaged"
   },
   "teleonomy.compute.v1.MachineService.ListMachines": {
     "method": "GET",
@@ -391,6 +329,18 @@
     "path": "/v1/projects/{project}/machines/{machine}",
     "symbol": "machines.update"
   },
+  "teleonomy.agents.v1.AgentConfigService.GetAgentConfig": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/machines/{machine}/agentConfig",
+    "symbol": "agentConfig.get",
+    "stage": "alpha"
+  },
+  "teleonomy.agents.v1.AgentConfigService.UpdateAgentConfig": {
+    "method": "PATCH",
+    "path": "/v1/projects/{project}/machines/{machine}/agentConfig",
+    "symbol": "agentConfig.update",
+    "stage": "alpha"
+  },
   "teleonomy.compute.v1.MachineService.ListMachineFiles": {
     "method": "GET",
     "path": "/v1/projects/{project}/machines/{machine}/files",
@@ -400,6 +350,56 @@
     "method": "GET",
     "path": "/v1/projects/{project}/machines/{machine}/processes",
     "symbol": "machines.listProcesses"
+  },
+  "teleonomy.sessions.v1.SessionService.ListSessions": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions",
+    "symbol": "sessions.list"
+  },
+  "teleonomy.sessions.v1.SessionService.GetSession": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions/{session}",
+    "symbol": "sessions.get"
+  },
+  "teleonomy.sessions.v1.SessionService.UpdateSession": {
+    "method": "PATCH",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions/{session}",
+    "symbol": "sessions.update"
+  },
+  "teleonomy.sessions.v1.SessionService.ListRecords": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions/{session}/records",
+    "symbol": "sessions.listRecords"
+  },
+  "teleonomy.sessions.v1.SessionService.GetRecord": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions/{session}/records/{record}",
+    "symbol": "sessions.getRecord"
+  },
+  "teleonomy.sessions.v1.SessionService.ListTurns": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions/{session}/turns",
+    "symbol": "sessions.listTurns"
+  },
+  "teleonomy.sessions.v1.SessionService.GetTurn": {
+    "method": "GET",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions/{session}/turns/{turn}",
+    "symbol": "sessions.getTurn"
+  },
+  "teleonomy.sessions.v1.SessionService.CancelTurn": {
+    "method": "POST",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions/{session}:cancelTurn",
+    "symbol": "sessions.cancelTurn"
+  },
+  "teleonomy.sessions.v1.SessionService.TakeSession": {
+    "method": "POST",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions/{session}:take",
+    "symbol": "sessions.takeSession"
+  },
+  "teleonomy.sessions.v1.SessionService.SendMessage": {
+    "method": "POST",
+    "path": "/v1/projects/{project}/machines/{machine}/sessions:sendMessage",
+    "symbol": "sessions.sendMessage"
   },
   "teleonomy.compute.v1.MachineService.AddMachineFolder": {
     "method": "POST",
@@ -420,11 +420,6 @@
     "method": "GET",
     "path": "/v1/projects/{project}/machines/{machine}:downloadFile",
     "symbol": "machines.downloadMachineFile"
-  },
-  "teleonomy.compute.v1.MachineService.EnableMachineAgent": {
-    "method": "POST",
-    "path": "/v1/projects/{project}/machines/{machine}:enableAgent",
-    "symbol": "machines.enableMachineAgent"
   },
   "teleonomy.compute.v1.MachineService.ExpungeMachine": {
     "method": "POST",
